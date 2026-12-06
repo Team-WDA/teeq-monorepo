@@ -3,6 +3,7 @@ package kr.co.teeq.api.media.infrastructure.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
+import kr.co.teeq.api.common.infrastructure.properties.VolumeProperties;
 import kr.co.teeq.api.media.core.port.MediaStoragePort;
 import kr.co.teeq.api.media.infrastructure.adapter.S3MediaStorage;
 import kr.co.teeq.api.media.infrastructure.adapter.VolumeMediaStorage;
@@ -16,6 +17,7 @@ class S3MediaConfigTest {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
         .withUserConfiguration(S3MediaConfig.class, S3MediaStorage.class, VolumeMediaStorage.class)
+        .withBean(VolumeProperties.class, () -> new VolumeProperties("/tmp/teeq-test"))
         .withPropertyValues(
             "media.s3.bucket=teeq-s3-bucket",
             "media.s3.region=ap-northeast-2",

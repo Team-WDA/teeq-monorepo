@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.stream.Stream;
 import kr.co.teeq.api.common.core.exception.CustomException;
 import kr.co.teeq.api.common.core.exception.ErrorCode;
+import kr.co.teeq.api.common.infrastructure.properties.VolumeProperties;
 import kr.co.teeq.api.media.core.constant.MediaCategory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,18 @@ class VolumeMediaStorageTest {
 
         assertThat(Files.readAllBytes(baseDirectory.resolve("profile-images").resolve("abc.jpg")))
             .isEqualTo(content);
+    }
+
+    @Test
+    void 프로퍼티로_만든_저장소는_설정한_디렉터리_아래에_저장한다() throws IOException {
+        VolumeMediaStorage propertiesStorage = new VolumeMediaStorage(new VolumeProperties(baseDirectory.toString()));
+        byte[] content = {4, 5, 6};
+
+        propertiesStorage.store(CATEGORY, "a.jpg", content);
+
+        Path stored = baseDirectory.resolve(CATEGORY.directoryName()).resolve("a.jpg");
+        assertThat(stored).exists();
+        assertThat(Files.readAllBytes(stored)).isEqualTo(content);
     }
 
     @Test
