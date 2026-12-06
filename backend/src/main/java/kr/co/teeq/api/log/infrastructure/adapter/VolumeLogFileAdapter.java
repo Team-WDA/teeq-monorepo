@@ -110,8 +110,7 @@ public class VolumeLogFileAdapter implements LogFilePort {
     @Override
     public InputStream openRaw(LogFileEntry file) {
         try {
-            return Files.newInputStream(pathOf(file.source(), file.date(), file.compressed()),
-                LinkOption.NOFOLLOW_LINKS);
+            return newRawStream(file);
         } catch (NoSuchFileException exception) {
             throw new CustomException(ErrorCode.LOG_FILE_NOT_FOUND, exception);
         } catch (IOException exception) {
@@ -148,8 +147,7 @@ public class VolumeLogFileAdapter implements LogFilePort {
 
     // gz면 압축을 풀어 UTF-8로 읽는다. 잘못된 바이트는 대체 문자로 바뀐다
     private BufferedReader openReader(LogFileEntry file) throws IOException {
-        InputStream rawStream = Files.newInputStream(pathOf(file.source(), file.date(), file.compressed()),
-            LinkOption.NOFOLLOW_LINKS);
+        InputStream rawStream = newRawStream(file);
         try {
             InputStream contentStream = file.compressed() ? new GZIPInputStream(rawStream) : rawStream;
             return new BufferedReader(new InputStreamReader(contentStream, StandardCharsets.UTF_8));
@@ -182,24 +180,47 @@ public class VolumeLogFileAdapter implements LogFilePort {
             || !yearDirectory.getFileName().toString().equals(date.format(YEAR_FORMATTER))) {
             return Optional.empty();
         }
-        return Optional.of(newEntry(source, date, path, matcher.group(2) != null));
+        return newEntry(source, date, path, matcher.group(2) != null);
     }
 
     private Optional<LogFileEntry> findRegularFile(LogSource source, LocalDate date, boolean compressed) {
         Path path = pathOf(source, date, compressed);
-        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+        if (!hasRealDirectoryAncestors(path) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
             return Optional.empty();
         }
-        return Optional.of(newEntry(source, date, path, compressed));
+        return newEntry(source, date, path, compressed);
     }
 
-    private LogFileEntry newEntry(LogSource source, LocalDate date, Path path, boolean compressed) {
+    // 로테이션이 파일을 지우거나 압축하는 순간과 겹쳐 파일이 사라졌으면 없는 것으로 본다
+    Optional<LogFileEntry> newEntry(LogSource source, LocalDate date, Path path, boolean compressed) {
         try {
-            return new LogFileEntry(source, date, Files.size(path), compressed);
+            return Optional.of(new LogFileEntry(source, date, Files.size(path), compressed));
+        } catch (NoSuchFileException exception) {
+            return Optional.empty();
         } catch (IOException exception) {
             log.error("로그 파일 크기 조회 실패: source={}, date={}", source, date, exception);
             throw new CustomException(ErrorCode.INTERNAL_SERVER_ERROR, exception);
         }
+    }
+
+    private InputStream newRawStream(LogFileEntry file) throws IOException {
+        Path path = pathOf(file.source(), file.date(), file.compressed());
+        if (!hasRealDirectoryAncestors(path)) {
+            throw new NoSuchFileException(path.toString());
+        }
+        return Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS);
+    }
+
+    // 파일 자체의 NOFOLLOW_LINKS는 마지막 요소만 막으므로 종류·연·월 디렉터리가 실제 디렉터리인지 따로 확인한다
+    private boolean hasRealDirectoryAncestors(Path file) {
+        Path directory = file.getParent();
+        for (int level = 0; level < LOG_FILE_DEPTH; level++) {
+            if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+                return false;
+            }
+            directory = directory.getParent();
+        }
+        return true;
     }
 
     private LogFileEntry preferPlain(LogFileEntry first, LogFileEntry second) {

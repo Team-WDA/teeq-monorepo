@@ -144,6 +144,55 @@ class VolumeLogFileAdapterTest {
                 exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.LOG_FILE_NOT_FOUND));
     }
 
+    @Test
+    void 월_디렉터리가_심볼릭_링크이면_찾기와_열기가_모두_파일_없음으로_처리한다() throws IOException {
+        Path realMonth = logsDirectory.resolve("elsewhere/12");
+        Files.createDirectories(realMonth);
+        Files.writeString(realMonth.resolve("teeq-backend-2026-12-05.log"), "secret");
+        createDirectoryLink(logsDirectory.resolve("backend/2026/12"), realMonth);
+
+        assertSymlinkedAncestorIsHidden();
+    }
+
+    @Test
+    void 종류_디렉터리가_심볼릭_링크이면_찾기와_열기가_모두_파일_없음으로_처리한다() throws IOException {
+        Path realSource = logsDirectory.resolve("elsewhere");
+        Files.createDirectories(realSource.resolve("2026/12"));
+        Files.writeString(realSource.resolve("2026/12/teeq-backend-2026-12-05.log"), "secret");
+        createDirectoryLink(logsDirectory.resolve("backend"), realSource);
+
+        assertSymlinkedAncestorIsHidden();
+    }
+
+    @Test
+    void 파일_크기를_읽기_전에_파일이_사라지면_빈_Optional을_돌려준다() {
+        Path vanished = logsDirectory.resolve("backend/2026/12/teeq-backend-2026-12-05.log");
+
+        assertThat(adapter.newEntry(LogSource.BACKEND, DECEMBER_FIFTH, vanished, false)).isEmpty();
+    }
+
+    private void assertSymlinkedAncestorIsHidden() {
+        LogFileEntry entry = new LogFileEntry(LogSource.BACKEND, DECEMBER_FIFTH, 6L, false);
+
+        assertThat(adapter.findFile(LogSource.BACKEND, DECEMBER_FIFTH)).isEmpty();
+        assertThat(adapter.findFiles(LogSource.BACKEND)).isEmpty();
+        assertThatThrownBy(() -> adapter.openRaw(entry))
+            .isInstanceOfSatisfying(CustomException.class,
+                exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.LOG_FILE_NOT_FOUND));
+        assertThatThrownBy(() -> adapter.readLines(entry, 0, 1_000))
+            .isInstanceOfSatisfying(CustomException.class,
+                exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.LOG_FILE_NOT_FOUND));
+    }
+
+    private void createDirectoryLink(Path link, Path target) throws IOException {
+        Files.createDirectories(link.getParent());
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (UnsupportedOperationException | IOException exception) {
+            Assumptions.assumeTrue(false, "심볼릭 링크를 만들 수 없는 환경");
+        }
+    }
+
     private Path createFile(String source, String year, String month, String fileName, String content)
         throws IOException {
         Path file = logsDirectory.resolve(source).resolve(year).resolve(month).resolve(fileName);
