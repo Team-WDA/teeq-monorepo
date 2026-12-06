@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.LocalDate;
 import java.util.List;
 import kr.co.teeq.api.common.core.exception.CustomException;
@@ -93,6 +94,22 @@ class VolumeLogFileAdapterTest {
         List<LogFileEntry> files = adapter.findFiles(LogSource.BACKEND);
 
         assertThat(files).extracting(LogFileEntry::date).containsExactly(DECEMBER_SIXTH);
+    }
+
+    @Test
+    void findFiles는_순회_중_읽을_수_없는_디렉터리를_만나면_INTERNAL_SERVER_ERROR를_던진다() throws IOException {
+        createFile("backend", "2026", "12", "teeq-backend-2026-12-06.log", "ok");
+        Path unreadableDirectory = logsDirectory.resolve("backend/2026/12");
+        Files.setPosixFilePermissions(unreadableDirectory, PosixFilePermissions.fromString("---------"));
+        try {
+            Assumptions.assumeFalse(Files.isReadable(unreadableDirectory), "권한이 적용되지 않는 환경(root 등)");
+
+            assertThatThrownBy(() -> adapter.findFiles(LogSource.BACKEND))
+                .isInstanceOfSatisfying(CustomException.class,
+                    exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INTERNAL_SERVER_ERROR));
+        } finally {
+            Files.setPosixFilePermissions(unreadableDirectory, PosixFilePermissions.fromString("rwx------"));
+        }
     }
 
     @Test

@@ -2,6 +2,7 @@ package kr.co.teeq.api.log.infrastructure.adapter;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
@@ -67,7 +68,8 @@ public class VolumeLogFileAdapter implements LogFilePort {
                 .map(path -> toEntry(source, sourceDirectory, path, fileNamePattern))
                 .flatMap(Optional::stream)
                 .forEach(entry -> entriesByDate.merge(entry.date(), entry, this::preferPlain));
-        } catch (IOException exception) {
+        } catch (IOException | UncheckedIOException exception) {
+            // Files.walk는 순회 중 IO 오류를 UncheckedIOException으로 알린다
             log.error("로그 파일 목록 조회 실패: source={}", source, exception);
             throw new CustomException(ErrorCode.INTERNAL_SERVER_ERROR, exception);
         }
