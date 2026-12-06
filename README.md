@@ -39,8 +39,8 @@ open -a "Android Studio" frontend
 ## 볼륨 경로 설정
 
 - 설정 키: `volume.base-directory` (필수). 로그·미디어 파일을 저장하는 기준 경로이며 컨테이너에 마운트한 경로와 같아야 한다.
-- 로컬은 `application-dev.yml`에 직접 채운다. `application.yml`의 기본 프로파일이 `prod`라서, 기본 프로파일로 로컬에서 띄우면 로컬 `application-prod.yml`에도 이 키가 있어야 한다. 비어 있거나 없으면 기동에 실패한다.
-- 운영은 CI가 `PROJECT-SPRING-SIMPLE-CICD` 워크플로우의 `VOLUME_CONTAINER_PATH` 값을 빌드된 `application-prod.yml` 끝에 기록한다. 시크릿 `APPLICATION_PROD_YML`에 `volume` 키를 넣으면 CI가 실패하므로 넣지 않는다.
+- 로컬은 `dev` 프로파일로 띄우며 `application-dev.yml`에 직접 채운다. 비어 있거나 없으면 기동에 실패한다. `dev`는 로그 파일을 쓰지 않고 콘솔에만 출력한다. `application.yml`의 기본 프로파일이 `prod`라서 프로파일 없이 띄우면 `prod`로 떠서 로그 파일이 생기고 로컬 `application-prod.yml`에도 이 키가 필요하다.
+- 운영은 시크릿 `APPLICATION_PROD_YML`(= `application-prod.yml` 내용)에 이 키를 직접 넣는다. 값은 컨테이너에 마운트한 경로(워크플로우의 `VOLUME_CONTAINER_PATH`)와 같아야 하며, 마운트 경로를 바꾸면 시크릿 값도 함께 바꾼다. 키가 없으면 운영 기동이 실패한다.
 
 ## 로그 파일 적재와 관리자 로그 조회
 

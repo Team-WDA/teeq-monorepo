@@ -166,23 +166,6 @@ jobs:
 
           echo "✅ application-prod.yml 파일 생성 완료 (${{ env.APPLICATION_YML_DIR }})"
 
-      # [teeq: 볼륨 기준 경로(volume.base-directory)를 VOLUME_CONTAINER_PATH로 prod yml 끝에 기록. ENABLE_VOLUME_MOUNT와 무관하게 항상 실행.
-      #  시크릿에 최상위 volume 키(블록, 점 표기, 따옴표 키)가 이미 있으면 중복 정의를 막기 위해 실패.
-      #  기록 블록은 --- 구분자로 새 문서를 열어 붙이므로 시크릿의 마지막 문서에 profile 조건이 있어도 영향받지 않는다. 시크릿 값은 출력하지 않음]
-      - name: application-prod.yml에 볼륨 경로 추가
-        run: |
-          target="./${{ env.APPLICATION_YML_DIR }}/application-prod.yml"
-
-          if grep -Eq "^[\"']?volume[\"']?[[:space:]]*[.:]" "$target"; then
-            echo "::error::APPLICATION_PROD_YML secret에 volume 키가 있습니다. volume.base-directory는 VOLUME_CONTAINER_PATH로 CI가 기록하므로 시크릿에서 제거하세요"
-            exit 1
-          fi
-
-          # 맨 앞의 개행이 끝 줄 개행 누락도 막고, ---로 조건 없는 새 문서를 열어 마지막 문서의 profile 조건에서 벗어난다
-          printf '\n---\nvolume:\n  base-directory: "%s"\n' "${{ env.VOLUME_CONTAINER_PATH }}" >> "$target"
-
-          echo "✅ application-prod.yml에 volume.base-directory 기록 완료"
-
       # [teeq: FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON secret -> firebase-service-account.json. 비어 있으면 즉시 실패. 파일 내용은 출력하지 않음]
       - name: firebase-service-account.json 생성
         env:
