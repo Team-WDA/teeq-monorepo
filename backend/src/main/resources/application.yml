@@ -56,3 +56,6 @@ chuseok22:
 
 # AI 서버 집계 조회(관리자 AI 품질·비용 화면) 읽기 타임아웃. 선택 키이며 값은 profile 파일에 둔다.
 # ai-server.metrics.timeout: PT15S 형식(ISO-8601 Duration). 비우면 15초
+
+# 볼륨 기준 경로(로그·미디어 파일 저장 루트). 필수 키이며 비면 기동에 실패한다. 값은 profile 파일에 둔다.
+# volume.base-directory: 컨테이너에 마운트한 경로와 같아야 한다. 운영은 CI가 VOLUME_CONTAINER_PATH 값을 prod yml에 기록한다.
