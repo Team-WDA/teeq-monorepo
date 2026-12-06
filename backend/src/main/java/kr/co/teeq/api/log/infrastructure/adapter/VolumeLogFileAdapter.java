@@ -1,8 +1,11 @@
 package kr.co.teeq.api.log.infrastructure.adapter;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
@@ -10,6 +13,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -18,6 +22,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
 import kr.co.teeq.api.common.core.exception.CustomException;
 import kr.co.teeq.api.common.core.exception.ErrorCode;
 import kr.co.teeq.api.common.infrastructure.properties.VolumeProperties;
@@ -85,7 +90,21 @@ public class VolumeLogFileAdapter implements LogFilePort {
 
     @Override
     public LogLinePage readLines(LogFileEntry file, int pageNumber, int pageSize) {
-        throw new UnsupportedOperationException("readLines 미구현");
+        try {
+            long totalLines = countLines(file);
+            int totalPages = (int) Math.max(1L, (totalLines + pageSize - 1) / pageSize);
+            int clampedPageNumber = Math.min(Math.max(pageNumber, 0), totalPages - 1);
+            // 0번 페이지가 파일 끝쪽 pageSize줄이고, 번호가 커질수록 앞쪽(오래된) 블록이다
+            long endLine = totalLines - (long) clampedPageNumber * pageSize;
+            long startLine = Math.max(0L, endLine - pageSize);
+            List<String> lines = collectLines(file, startLine, endLine);
+            return new LogLinePage(lines, clampedPageNumber, totalPages, totalLines);
+        } catch (NoSuchFileException exception) {
+            throw new CustomException(ErrorCode.LOG_FILE_NOT_FOUND, exception);
+        } catch (IOException exception) {
+            log.error("로그 파일 읽기 실패: source={}, date={}", file.source(), file.date(), exception);
+            throw new CustomException(ErrorCode.INTERNAL_SERVER_ERROR, exception);
+        }
     }
 
     @Override
@@ -98,6 +117,45 @@ public class VolumeLogFileAdapter implements LogFilePort {
         } catch (IOException exception) {
             log.error("로그 파일 열기 실패: source={}, date={}", file.source(), file.date(), exception);
             throw new CustomException(ErrorCode.INTERNAL_SERVER_ERROR, exception);
+        }
+    }
+
+    private long countLines(LogFileEntry file) throws IOException {
+        try (BufferedReader reader = openReader(file)) {
+            long lineCount = 0L;
+            while (reader.readLine() != null) {
+                lineCount++;
+            }
+            return lineCount;
+        }
+    }
+
+    // [startLine, endLine) 구간(0부터 센 줄 번호)을 파일 순서대로 모은다
+    private List<String> collectLines(LogFileEntry file, long startLine, long endLine) throws IOException {
+        List<String> lines = new ArrayList<>();
+        try (BufferedReader reader = openReader(file)) {
+            long lineIndex = 0L;
+            String line;
+            while (lineIndex < endLine && (line = reader.readLine()) != null) {
+                if (lineIndex >= startLine) {
+                    lines.add(line);
+                }
+                lineIndex++;
+            }
+        }
+        return lines;
+    }
+
+    // gz면 압축을 풀어 UTF-8로 읽는다. 잘못된 바이트는 대체 문자로 바뀐다
+    private BufferedReader openReader(LogFileEntry file) throws IOException {
+        InputStream rawStream = Files.newInputStream(pathOf(file.source(), file.date(), file.compressed()),
+            LinkOption.NOFOLLOW_LINKS);
+        try {
+            InputStream contentStream = file.compressed() ? new GZIPInputStream(rawStream) : rawStream;
+            return new BufferedReader(new InputStreamReader(contentStream, StandardCharsets.UTF_8));
+        } catch (IOException | RuntimeException exception) {
+            rawStream.close();
+            throw exception;
         }
     }
 
