@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko" th:replace="~{admin/fragments/shell :: shell('로그 열람', ~{::main}, 'logs')}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<main class="content">
+  <div class="page-head">
+    <div>
+      <h1 th:text="${logPage.fileName}">teeq-backend-2026-12-05.log</h1>
+    </div>
+    <div>
+      <a class="btn btn-sm btn-ghost" th:href="@{${listUrl}}">목록으로</a>
+      <a class="btn btn-sm btn-primary" th:href="@{${downloadUrl}}">다운로드</a>
+    </div>
+  </div>
+
+  <nav th:replace="~{admin/fragments/tab-navigation :: tab-navigation(${logTabs}, ${activeLogTabKey})}"></nav>
+
+  <section th:replace="~{admin/fragments/log-line-viewer :: log-line-viewer}"></section>
+
+  <nav th:replace="~{admin/fragments/log-pagination :: log-pagination}"></nav>
+</main>
+</body>
+</html>

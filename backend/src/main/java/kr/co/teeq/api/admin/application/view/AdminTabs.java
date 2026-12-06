@@ -21,6 +21,9 @@ public final class AdminTabs {
     public static final String CALLS_LIST_KEY = "list";
     public static final String CALLS_USAGES_KEY = "usages";
 
+    public static final String LOGS_BACKEND_KEY = "backend";
+    public static final String LOGS_AI_KEY = "ai";
+
     private static final String SETTINGS_PATH = "/admin/settings/";
     private static final String MEMBERS_PATH = "/admin/members/";
 
@@ -45,6 +48,13 @@ public final class AdminTabs {
         return List.of(
             new AdminTab(CALLS_LIST_KEY, "목록", "/admin/calls"),
             new AdminTab(CALLS_USAGES_KEY, "사용량 집계", "/admin/calls/usages"));
+    }
+
+    // 로그 탭 줄. 서버 종류별로 BE와 AI. 탭 키는 LogSource의 디렉터리 이름과 같다
+    public static List<AdminTab> logs() {
+        return List.of(
+            new AdminTab(LOGS_BACKEND_KEY, "BE", "/admin/logs?source=BACKEND"),
+            new AdminTab(LOGS_AI_KEY, "AI", "/admin/logs?source=AI"));
     }
 
     // 서비스 설정 탭 줄. 탭 키는 그룹의 경로 조각과 같다

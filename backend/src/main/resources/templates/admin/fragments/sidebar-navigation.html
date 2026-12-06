@@ -20,6 +20,8 @@
      th:attr="aria-current=${activeMenu == 'onboarding-submissions'} ? 'page'">온보딩 응답 이력</a>
   <a th:href="@{/admin/bug-reports}" th:classappend="${activeMenu == 'bug-reports'} ? 'active'"
      th:attr="aria-current=${activeMenu == 'bug-reports'} ? 'page'">버그 제보</a>
+  <a th:href="@{/admin/logs}" th:classappend="${activeMenu == 'logs'} ? 'active'"
+     th:attr="aria-current=${activeMenu == 'logs'} ? 'page'">로그</a>
   <a th:href="@{/admin/accounts}" th:classappend="${activeMenu == 'accounts'} ? 'active'"
      th:attr="aria-current=${activeMenu == 'accounts'} ? 'page'" sec:authorize="hasRole('SUPER_ADMIN')">관리자 계정</a>
 </nav>
