@@ -6,9 +6,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import kr.co.teeq.api.common.core.exception.CustomException;
 import kr.co.teeq.api.common.core.exception.ErrorCode;
+import kr.co.teeq.api.common.infrastructure.properties.VolumeProperties;
 import kr.co.teeq.api.media.core.constant.MediaCategory;
 import kr.co.teeq.api.media.core.port.MediaStoragePort;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -19,14 +21,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class VolumeMediaStorage implements MediaStoragePort {
 
-    private static final String BASE_DIRECTORY = "/mnt/teeq";
     private static final String PUBLIC_PATH_PREFIX = "/media/";
     private static final String TEMPORARY_SUFFIX = ".tmp";
 
     private final Path baseDirectory;
 
-    public VolumeMediaStorage() {
-        this(Path.of(BASE_DIRECTORY));
+    @Autowired
+    public VolumeMediaStorage(VolumeProperties volumeProperties) {
+        this(Path.of(volumeProperties.baseDirectory()));
     }
 
     VolumeMediaStorage(Path baseDirectory) {

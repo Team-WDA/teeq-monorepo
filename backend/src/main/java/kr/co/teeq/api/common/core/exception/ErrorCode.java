@@ -67,7 +67,10 @@ public enum ErrorCode {
 
     // 동적 설정
     SETTING_CONFIG_NOT_FOUND(404, "설정을 찾을 수 없습니다."),
-    INVALID_SETTING_VALUE(400, "설정 값이 올바르지 않습니다.");
+    INVALID_SETTING_VALUE(400, "설정 값이 올바르지 않습니다."),
+
+    // 로그
+    LOG_FILE_NOT_FOUND(404, "해당 일자의 로그 파일이 없습니다.");
 
     private final int httpStatus;
     private final String message;

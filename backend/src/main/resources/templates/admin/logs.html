@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ko" th:replace="~{admin/fragments/shell :: shell('로그', ~{::main}, 'logs')}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<main class="content">
+  <div class="page-head">
+    <div>
+      <h1>로그</h1>
+    </div>
+  </div>
+
+  <nav th:replace="~{admin/fragments/tab-navigation :: tab-navigation(${logTabs}, ${activeLogTabKey})}"></nav>
+
+  <section th:replace="~{admin/fragments/log-file-list :: log-file-list}"></section>
+</main>
+</body>
+</html>

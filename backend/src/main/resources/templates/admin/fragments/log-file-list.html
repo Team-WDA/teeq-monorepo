@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- 연·월별로 묶은 일자별 로그 파일 목록. 컨텍스트 변수 logList -->
+<section th:fragment="log-file-list">
+  <section class="panel" th:if="${#lists.isEmpty(logList.years)}">
+    <div class="panel-body">
+      <p class="muted">로그 파일이 없습니다.</p>
+    </div>
+  </section>
+
+  <section class="panel" th:each="year : ${logList.years}">
+    <div class="panel-head">
+      <h2 th:text="${year.year}">2026</h2>
+    </div>
+    <th:block th:each="month : ${year.months}">
+      <div class="panel-body">
+        <h3 th:text="${month.yearMonth}">2026-12</h3>
+      </div>
+      <div class="table-wrap">
+        <table class="table log-file-table">
+          <thead>
+            <tr>
+              <th>일자</th>
+              <th>파일</th>
+              <th>크기</th>
+              <th>다운로드</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="file : ${month.files}">
+              <td>
+                <a class="link link-primary mono" th:text="${file.date}"
+                   th:href="@{/admin/logs/view(source=${logList.source}, date=${file.date}, page=0)}">2026-12-05</a>
+              </td>
+              <td class="mono" th:text="${file.fileName}">teeq-backend-2026-12-05.log.gz</td>
+              <td class="mono" th:text="|${#numbers.formatInteger(file.sizeBytes, 1, 'COMMA')} B|">0 B</td>
+              <td>
+                <a class="btn btn-sm btn-ghost"
+                   th:href="@{/admin/logs/download(source=${logList.source}, date=${file.date})}">받기</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </th:block>
+  </section>
+</section>
+</body>
+</html>

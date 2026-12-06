@@ -36,6 +36,18 @@ open -a "Android Studio" frontend
 - 값은 `application-{dev,prod}.yml`(운영은 시크릿 `APPLICATION_PROD_YML`)에 직접 채운다. 웹훅 URL은 시크릿이므로 문서·로그·PR에 적지 않는다.
 - 하나라도 비어 있으면 기동에 실패한다.
 
+## 볼륨 경로 설정
+
+- 설정 키: `volume.base-directory` (필수). 로그·미디어 파일을 저장하는 기준 경로이며 컨테이너에 마운트한 경로와 같아야 한다.
+- 로컬은 `dev` 프로파일로 띄우며 `application-dev.yml`에 직접 채운다. 비어 있거나 없으면 기동에 실패한다. `dev`는 로그 파일을 쓰지 않고 콘솔에만 출력한다. `application.yml`의 기본 프로파일이 `prod`라서 프로파일 없이 띄우면 `prod`로 떠서 로그 파일이 생기고 로컬 `application-prod.yml`에도 이 키가 필요하다.
+- 운영은 시크릿 `APPLICATION_PROD_YML`(= `application-prod.yml` 내용)에 이 키를 직접 넣는다. 값은 컨테이너에 마운트한 경로(워크플로우의 `VOLUME_CONTAINER_PATH`)와 같아야 하며, 마운트 경로를 바꾸면 시크릿 값도 함께 바꾼다. 키가 없으면 운영 기동이 실패한다.
+
+## 로그 파일 적재와 관리자 로그 조회
+
+- 저장 위치: 볼륨 기준 경로 아래 `logs/backend`(BE), `logs/ai`(AI 서버). 일자별 파일이며 지난 일자는 gzip으로 압축된다.
+- 보관 기간은 90일이며 이후 자동 삭제한다.
+- 관리자 화면의 `로그` 메뉴에서 ADMIN이 조회·다운로드한다.
+
 ## Firebase 로그인 설정 (Apple, Google, 이메일/비밀번호)
 
 - Firebase 콘솔: Apple, Google, 이메일/비밀번호 제공자를 켠다. **이메일/비밀번호 제공자를 켜기 전에** "Create multiple accounts for each identity provider"(제공자별 별도 계정)가 켜져 있는지 확인한다. 비밀번호 정책은 최소 8자와 숫자 포함까지만 걸고(영문 포함 여부는 앱 검증이 맡는다), 앱의 비밀번호 검증보다 엄격하지 않게 둔다.

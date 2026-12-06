@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- 로그 줄 열람. 줄은 th:text로만 출력해 이스케이프한다. 컨텍스트 변수 logPage -->
+<section class="panel" th:fragment="log-line-viewer">
+  <pre class="log-viewer" th:text="${#strings.listJoin(logPage.lines, '&#10;')}">로그 줄</pre>
+</section>
+</body>
+</html>
