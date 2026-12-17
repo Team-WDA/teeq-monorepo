@@ -1,14 +1,45 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T07:54:23Z",
-    "currentVersion": "0.49.0",
+    "lastUpdated": "2026-12-17T18:08:22Z",
+    "currentVersion": "0.50.0",
     "projectTypes": [
       "spring",
       "flutter"
     ],
-    "totalReleases": 65
+    "totalReleases": 66
   },
   "releases": [
+    {
+      "version": "0.50.0",
+      "project_types": [
+        "spring",
+        "flutter"
+      ],
+      "date": "2026-12-17",
+      "pr_number": null,
+      "raw_summary": "## [0.50.0]\n\n### ✨ 기능\n- 통화 종료와 연결 안내 분석 이벤트 전송\n- 통화 분석 이벤트 조립 추가\n- 통화 중 실제 소리 경로 조회 추가\n- 분석 이벤트 기록과 상세 피드백 초대 이벤트 추가\n\n### 🐛 수정\n- BE의 LOG_FILE_NOT_FOUND를 앱 에러 코드에 추가\n- 시작 실패 뒤 다시 걸어도 그 실패를 call_end로 남기기\n- 워커가 들어온 뒤의 같은 방 재접속 대기 시간도 agent_wait_ms에 더하기\n- 연결 직후 소리 경로 조회가 연결중 전환을 늦추지 않게 수정",
+      "parsed_changes": {
+        "기능": {
+          "title": "✨ 기능",
+          "items": [
+            "통화 종료와 연결 안내 분석 이벤트 전송",
+            "통화 분석 이벤트 조립 추가",
+            "통화 중 실제 소리 경로 조회 추가",
+            "분석 이벤트 기록과 상세 피드백 초대 이벤트 추가"
+          ]
+        },
+        "수정": {
+          "title": "🐛 수정",
+          "items": [
+            "BE의 LOG_FILE_NOT_FOUND를 앱 에러 코드에 추가",
+            "시작 실패 뒤 다시 걸어도 그 실패를 call_end로 남기기",
+            "워커가 들어온 뒤의 같은 방 재접속 대기 시간도 agent_wait_ms에 더하기",
+            "연결 직후 소리 경로 조회가 연결중 전환을 늦추지 않게 수정"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.49.0",
       "project_types": [
