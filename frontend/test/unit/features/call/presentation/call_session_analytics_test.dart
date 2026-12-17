@@ -141,7 +141,7 @@ void main() {
     expect(lastParameters()['agent_wait_ms'], 7000);
   });
 
-  test('재접속해도 agent_joined는 1로 남는다', () {
+  test('워커가 들어온 뒤 재접속해도 그 대기를 더하고 agent_joined는 1로 남는다', () {
     analytics.roomConnected(isAgentPresent: false);
     advance(const Duration(seconds: 1));
     analytics.agentJoined();
@@ -151,7 +151,7 @@ void main() {
     endInProgress();
 
     expect(lastParameters()['agent_joined'], 1);
-    expect(lastParameters()['agent_wait_ms'], 1000);
+    expect(lastParameters()['agent_wait_ms'], 10000);
   });
 
   test('새 조회가 null이면 마지막 경로를 보낸다', () async {
