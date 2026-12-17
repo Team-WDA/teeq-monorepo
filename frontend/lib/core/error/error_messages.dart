@@ -71,6 +71,7 @@ extension ErrorCodeUserMessage on ErrorCode {
     ErrorCode.bugReportNotFound => '제보를 찾을 수 없어요.',
     ErrorCode.settingConfigNotFound => '설정을 찾을 수 없어요.',
     ErrorCode.invalidSettingValue => '설정 값을 다시 확인해 주세요.',
+    ErrorCode.logFileNotFound => '로그 파일을 찾을 수 없어요.',
     ErrorCode.unknown => unknownErrorMessage,
   };
 }
