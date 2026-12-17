@@ -64,6 +64,9 @@ enum ErrorCode {
   settingConfigNotFound('SETTING_CONFIG_NOT_FOUND'),
   invalidSettingValue('INVALID_SETTING_VALUE'),
 
+  // 로그(관리자 화면 전용. 앱은 받지 않지만 BE 코드 목록과 맞춘다)
+  logFileNotFound('LOG_FILE_NOT_FOUND'),
+
   // 클라이언트 전용: 서버가 보내지 않았거나 모르는 코드
   unknown('UNKNOWN');
 
