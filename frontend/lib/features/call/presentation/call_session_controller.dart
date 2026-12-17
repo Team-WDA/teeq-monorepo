@@ -480,7 +480,7 @@ class CallSessionController extends _$CallSessionController {
       }
     }
     // 스피커 적용이 끝난 뒤의 경로를 읽어 연결중에 끝나도 그 값을 보낸다.
-    await _analytics.refreshAudioRoute();
+    unawaited(_analytics.refreshAudioRoute());
   }
 
   /// 새 통화 시도를 시작하며 이전 통화의 값을 비운다.
