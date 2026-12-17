@@ -1,0 +1,133 @@
+import 'dart:async';
+
+import 'package:teeq/core/analytics/analytics_gateway.dart';
+import 'package:teeq/features/call/domain/call_analytics.dart';
+import 'package:teeq/features/call/domain/call_audio_environment.dart';
+import 'package:teeq/features/call/domain/call_audio_route.dart';
+import 'package:teeq/features/call/domain/call_phase.dart';
+
+/// 통화 한 번(시도)의 분석 이벤트를 모아 보낸다.
+///
+/// 컨트롤러는 시점만 알리고, 파라미터 조립과 시도당 1회 전송은 여기서 한다.
+/// 전송 실패는 통화 흐름을 막지 않도록 기다리지 않는다.
+final class CallSessionAnalytics {
+  CallSessionAnalytics({
+    required this.gateway,
+    required this.audioEnvironment,
+    required this.clock,
+  });
+
+  final AnalyticsGateway gateway;
+  final CallAudioEnvironment audioEnvironment;
+  final DateTime Function() clock;
+
+  String _callSessionId = '';
+  bool _hasStartFailed = false;
+  bool _hasReportedEnd = false;
+  bool _hasAgentJoined = false;
+  int _agentWaitMilliseconds = 0;
+  DateTime? _waitStartedAt;
+  CallAudioRoute? _audioRoute;
+
+  /// 안내 카드 없이 시작에 실패했는지 여부.
+  bool get hasStartFailed => _hasStartFailed;
+
+  /// 새 통화 시도를 시작하며 모든 값을 초기화한다.
+  void startAttempt() {
+    _callSessionId = '';
+    _hasStartFailed = false;
+    _hasReportedEnd = false;
+    _hasAgentJoined = false;
+    _agentWaitMilliseconds = 0;
+    _waitStartedAt = null;
+    _audioRoute = null;
+  }
+
+  void setCallSessionId(String callSessionId) {
+    _callSessionId = callSessionId;
+  }
+
+  void markStartFailed() {
+    _hasStartFailed = true;
+  }
+
+  /// 방에 접속했다. 워커가 아직 없고 한 번도 감지되지 않았다면 대기 측정을 시작한다.
+  void roomConnected({required bool isAgentPresent}) {
+    if (isAgentPresent) {
+      agentJoined();
+      return;
+    }
+    if (_hasAgentJoined) {
+      return;
+    }
+    _waitStartedAt ??= clock();
+  }
+
+  /// 재접속 전에 방을 떠난다. 대기 측정을 멈추고 이후 워커 재감지를 받는다.
+  void leftRoom() => _stopMeasuringWait();
+
+  void agentJoined() {
+    _stopMeasuringWait();
+    _hasAgentJoined = true;
+  }
+
+  /// 안내 카드 등으로 워커 대기를 멈춘다. 카드가 떠 있는 시간은 대기에 넣지 않는다.
+  void stopWaiting() => _stopMeasuringWait();
+
+  /// 지금 오디오 경로를 읽어 둔다. 조회가 null이면 이전 값을 유지한다.
+  Future<void> refreshAudioRoute() async {
+    final route = await audioEnvironment.currentRoute();
+    if (route != null) {
+      _audioRoute = route;
+    }
+  }
+
+  /// 통화 종료 이벤트를 보낸다. 시도당 첫 호출만 보내고 보냈으면 true.
+  bool reportEnd({
+    required CallEndPhase phase,
+    required CallEndCause cause,
+    required bool isMuted,
+  }) {
+    if (_hasReportedEnd) {
+      return false;
+    }
+    _hasReportedEnd = true;
+    _stopMeasuringWait();
+    final route = _audioRoute;
+    _send('call_end', {
+      'call_session_id': _callSessionId,
+      'end_phase': phase.wireName,
+      'end_cause': cause.wireName,
+      'agent_joined': _hasAgentJoined ? 1 : 0,
+      'agent_wait_ms': _agentWaitMilliseconds,
+      'muted': isMuted ? 1 : 0,
+      if (route != null) 'audio_output': route.outputValue,
+      if (route != null) 'audio_input': route.inputValue,
+    });
+    return true;
+  }
+
+  void reportNoticeAction(
+    CallConnectionNoticeKind kind,
+    CallNoticeAction action,
+  ) {
+    _send('call_notice_action', {
+      'call_session_id': _callSessionId,
+      'kind': kind.wireName,
+      'action': action.wireName,
+    });
+  }
+
+  void _stopMeasuringWait() {
+    final startedAt = _waitStartedAt;
+    if (startedAt == null) {
+      return;
+    }
+    _agentWaitMilliseconds += clock().difference(startedAt).inMilliseconds;
+    _waitStartedAt = null;
+  }
+
+  void _send(String name, Map<String, Object> parameters) {
+    unawaited(gateway.logEvent(name, parameters));
+  }
+}
