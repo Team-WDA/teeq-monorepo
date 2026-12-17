@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:teeq/core/analytics/firebase_analytics_gateway.dart';
 import 'package:teeq/core/auth/current_member_controller.dart';
 import 'package:teeq/core/auth/login_type.dart';
 import 'package:teeq/core/auth/member.dart';
@@ -37,6 +38,7 @@ import 'package:teeq/features/home/domain/home_summary.dart';
 import 'package:teeq/features/home/presentation/home_summary_provider.dart';
 import 'package:teeq/features/onboarding/domain/character_type.dart';
 
+import '../../../../support/fake_analytics_gateway.dart';
 import '../../../../support/fake_app_permission_gateway.dart';
 import '../../../../support/fake_call_audio_environment.dart';
 import '../../../../support/fake_call_keep_alive.dart';
@@ -220,6 +222,7 @@ void _runWithHarness(
     final container = ProviderContainer(
       retry: (retryCount, error) => null,
       overrides: [
+        analyticsGatewayProvider.overrideWithValue(FakeAnalyticsGateway()),
         callRepositoryProvider.overrideWithValue(callRepository),
         callRoomGatewayProvider.overrideWithValue(roomGateway),
         appPermissionGatewayProvider.overrideWithValue(permission),

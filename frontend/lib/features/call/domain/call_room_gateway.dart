@@ -3,6 +3,8 @@ import 'package:teeq/features/call/domain/call_room_event.dart';
 /// 통화 방(LiveKit) 연결 계약. 테스트에서는 가짜 구현으로 바꾼다.
 ///
 /// 계약:
+/// - [connect]와 성공한 [reconnectWithLatestToken]은 방에 접속한 직후, 마이크를 켜기 전에
+///   [CallRoomConnected]를 한 번 방출한다.
 /// - [connect]가 끝난 뒤 워커가 이미 방에 있으면 [CallRoomAgentPresent]를 한 번 방출한다.
 /// - [disconnect]는 연결 한 번에 `CallRoomDisconnected(CallDisconnectCause.localHangup)`을
 ///   한 번만 방출한다(두 번 불러도 한 번).

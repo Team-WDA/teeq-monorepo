@@ -69,6 +69,7 @@ class FakeCallRoomGateway implements CallRoomGateway {
     if (failure != null) {
       throw failure;
     }
+    emit(CallRoomConnected(isAgentPresent: agentPresentOnConnect));
     if (agentPresentOnConnect) {
       emit(const CallRoomAgentPresent());
     }
@@ -77,6 +78,9 @@ class FakeCallRoomGateway implements CallRoomGateway {
   @override
   Future<bool> reconnectWithLatestToken() async {
     reconnectCount += 1;
+    if (reconnectResult) {
+      emit(CallRoomConnected(isAgentPresent: agentPresentOnConnect));
+    }
     return reconnectResult;
   }
 

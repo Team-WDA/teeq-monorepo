@@ -40,6 +40,7 @@ import 'package:teeq/features/home/domain/character_mood.dart';
 import 'package:teeq/features/home/domain/home_summary.dart';
 import 'package:teeq/features/onboarding/domain/character_type.dart';
 
+import '../../../support/fake_analytics_gateway.dart';
 import '../../../support/fake_app_permission_gateway.dart';
 import '../../../support/fake_call_audio_environment.dart';
 import '../../../support/fake_call_keep_alive.dart';
@@ -163,6 +164,7 @@ Future<_CallScreenHarness> _pumpCallScreen(
   final container = ProviderContainer(
     retry: (retryCount, error) => null,
     overrides: [
+      ...analyticsTestOverrides(),
       callRepositoryProvider.overrideWithValue(
         repository ?? FakeCallRepository(startInfo: _startInfo),
       ),

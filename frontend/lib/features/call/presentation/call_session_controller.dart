@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:teeq/core/analytics/firebase_analytics_gateway.dart';
 import 'package:teeq/core/auth/current_member_controller.dart';
 import 'package:teeq/core/error/error_handler.dart';
 import 'package:teeq/core/logging/app_log_level.dart';
@@ -15,6 +16,7 @@ import 'package:teeq/features/call/data/livekit_call_room_gateway.dart';
 import 'package:teeq/features/call/data/platform_call_audio_environment.dart';
 import 'package:teeq/features/call/data/platform_call_proximity_screen.dart';
 import 'package:teeq/features/call/data/platform_call_vibrator.dart';
+import 'package:teeq/features/call/domain/call_analytics.dart';
 import 'package:teeq/features/call/domain/call_destination.dart';
 import 'package:teeq/features/call/domain/call_event_message.dart';
 import 'package:teeq/features/call/domain/call_keep_alive.dart';
@@ -26,6 +28,7 @@ import 'package:teeq/features/call/domain/call_room_gateway.dart';
 import 'package:teeq/features/call/domain/call_start_failure.dart';
 import 'package:teeq/features/call/domain/call_start_info.dart';
 import 'package:teeq/features/call/domain/call_termination.dart';
+import 'package:teeq/features/call/presentation/call_session_analytics.dart';
 import 'package:teeq/features/call/presentation/call_session_audio_feedback.dart';
 import 'package:teeq/features/call/presentation/call_session_timers.dart';
 import 'package:teeq/features/call/presentation/call_timing_provider.dart';
@@ -43,6 +46,7 @@ class CallSessionController extends _$CallSessionController {
   late CallKeepAlive _keepAlive;
   late CallSessionAudioFeedback _audioFeedback;
   late CallSessionTimers _timers;
+  late CallSessionAnalytics _analytics;
   late DateTime Function() _clock;
 
   /// 통화 시도마다(시작·종료) 늘어난다. 늦게 끝난 비동기 작업이 새 상태를 건드리지 않게 구분한다.
@@ -72,12 +76,20 @@ class CallSessionController extends _$CallSessionController {
   int _muteRequestSequence = 0;
   int _speakerRequestSequence = 0;
 
+  /// 안내 카드가 뜨기 직전의 종료 단계. 카드를 닫을 때 `call_end`의 단계로 쓴다.
+  CallEndPhase? _noticeEndPhase;
+
   @override
   CallPhase build() {
     _gateway = ref.watch(callRoomGatewayProvider);
     _keepAlive = ref.watch(callKeepAliveProvider);
     _timers = CallSessionTimers(ref.watch(callTimingProvider));
     _clock = ref.watch(callClockProvider);
+    _analytics = CallSessionAnalytics(
+      gateway: ref.watch(analyticsGatewayProvider),
+      audioEnvironment: ref.watch(callAudioEnvironmentProvider),
+      clock: _clock,
+    );
     // 연결 직후 방출되는 이벤트를 놓치지 않도록 연결 전에 구독한다.
     final subscription = _gateway.events.listen(_handleRoomEvent);
     final audioFeedback = _audioFeedback = CallSessionAudioFeedback(
@@ -124,9 +136,25 @@ class CallSessionController extends _$CallSessionController {
 
   /// 울리는 화면 거절과 권한 카드의 "나중에 하기". 통화를 시작하지 않고 홈으로 끝낸다.
   void rejectIncomingCall() {
-    if (state is CallRinging || state is CallPermissionRequired) {
-      _finish(const CallDestinationHome());
+    final current = state;
+    if (current is CallRinging) {
+      _analytics.reportEnd(
+        phase: CallEndPhase.ringing,
+        cause: _analytics.hasStartFailed
+            ? CallEndCause.startFailed
+            : CallEndCause.userLeftRinging,
+        isMuted: false,
+      );
+    } else if (current is CallPermissionRequired) {
+      _analytics.reportEnd(
+        phase: CallEndPhase.permission,
+        cause: CallEndCause.permissionDenied,
+        isMuted: false,
+      );
+    } else {
+      return;
     }
+    _finish(const CallDestinationHome());
   }
 
   /// 권한 카드의 "권한 허용하기". 이미 허용됐으면 바로 시작하고, 영구 거절이면 설정을 연다.
@@ -182,8 +210,19 @@ class CallSessionController extends _$CallSessionController {
       _endWhileWaitingForAgent();
       return;
     }
-    if (state is! CallInProgress) {
+    final current = state;
+    if (current is! CallInProgress) {
       return;
+    }
+    // disconnect가 직접 끊음 이벤트를 내보내므로 그 전에 사용자가 끊은 것으로 기록한다.
+    final isEndReported = _reportEnd(CallEndCause.userHangup);
+    if (isEndReported &&
+        current.isReconnectNoticeVisible &&
+        !current.isEndConfirmationVisible) {
+      _analytics.reportNoticeAction(
+        CallConnectionNoticeKind.connectionLost,
+        CallNoticeAction.close,
+      );
     }
     final attempt = _attempt;
     try {
@@ -241,6 +280,7 @@ class CallSessionController extends _$CallSessionController {
     }
     try {
       await _gateway.setSpeakerOutputPreferred(!previousIsSpeakerOn);
+      unawaited(_analytics.refreshAudioRoute());
     } on Object catch (error) {
       if (!ref.mounted) {
         return;
@@ -268,6 +308,8 @@ class CallSessionController extends _$CallSessionController {
           return;
         }
         _isRetryingFailedConnection = true;
+        // 새 시작이 시도를 초기화하기 전에 보내 이전 통화의 세션 ID를 싣는다.
+        _analytics.reportNoticeAction(current.kind, CallNoticeAction.retry);
         try {
           // 첫 await 전에 동기로 꺼내 두어 기다리는 사이 닫기가 같은 세션을 또 취소하지 않는다.
           final abandonedCallSessionId = _takeAbandonedCallSessionId();
@@ -288,16 +330,24 @@ class CallSessionController extends _$CallSessionController {
           _isRetryingFailedConnection = false;
         }
       } else {
+        _analytics.reportNoticeAction(current.kind, CallNoticeAction.retry);
         await _reconnect();
       }
     } else if (current is CallInProgress && current.isReconnectNoticeVisible) {
+      _analytics.reportNoticeAction(
+        CallConnectionNoticeKind.connectionLost,
+        CallNoticeAction.retry,
+      );
       await _reconnect();
     }
   }
 
   /// 안내 카드의 닫기·통화 마치기. 통화가 시작됐으면 피드백, 아니면 홈으로 끝낸다.
   void closeConnectionNotice() {
-    if (state is CallConnectionNotice) {
+    final current = state;
+    if (current is CallConnectionNotice) {
+      _reportEndOnNoticeClose(current.kind);
+      _analytics.reportNoticeAction(current.kind, CallNoticeAction.close);
       _cancelAbandonedCall();
       _finish(_destinationAfterCall());
     }
@@ -380,6 +430,7 @@ class CallSessionController extends _$CallSessionController {
       return;
     }
     _callSessionId = startInfo.callSessionId;
+    _analytics.setCallSessionId(startInfo.callSessionId);
     var isRoomConnected = false;
     final isMutedAtConnect = _isMuted;
     try {
@@ -396,6 +447,7 @@ class CallSessionController extends _$CallSessionController {
     } on Object catch (error) {
       if (!_isStale(attempt)) {
         _logWarning('통화 방 연결 실패', error);
+        _reportEndWith(CallEndPhase.connecting, CallEndCause.roomConnectFailed);
         _showNotice(CallConnectionNoticeKind.connectionFailed);
         // 연결된 방은 마이크가 켜져 있으므로 실패 카드 뒤에 남기지 않는다.
         // 카드를 먼저 띄워 이어지는 직접 끊음 이벤트는 무시된다.
@@ -427,11 +479,14 @@ class CallSessionController extends _$CallSessionController {
         await _gateway.setMicrophoneMuted(appliedIsMuted);
       }
     }
+    // 스피커 적용이 끝난 뒤의 경로를 읽어 연결중에 끝나도 그 값을 보낸다.
+    await _analytics.refreshAudioRoute();
   }
 
   /// 새 통화 시도를 시작하며 이전 통화의 값을 비운다.
   int _beginAttempt() {
     _attempt += 1;
+    _analytics.startAttempt();
     _timers.cancelAll();
     _callSessionId = null;
     _callStarted = false;
@@ -451,6 +506,7 @@ class CallSessionController extends _$CallSessionController {
   void _showStartFailure(Object error) {
     switch (mapCallStartError(error)) {
       case CallStartDailyLimitExceeded():
+        _reportEndWith(CallEndPhase.starting, CallEndCause.limitReached);
         _stopAttempt(
           const CallLimitReached(
             limitKind: CallLimitKind.perDay,
@@ -458,6 +514,7 @@ class CallSessionController extends _$CallSessionController {
           ),
         );
       case CallStartServiceLimitExceeded():
+        _reportEndWith(CallEndPhase.starting, CallEndCause.limitReached);
         _stopAttempt(
           const CallLimitReached(
             limitKind: CallLimitKind.wholeService,
@@ -465,8 +522,10 @@ class CallSessionController extends _$CallSessionController {
           ),
         );
       case CallStartConnectionFailed():
+        _reportEndWith(CallEndPhase.starting, CallEndCause.startFailed);
         _showNotice(CallConnectionNoticeKind.connectionFailed);
       case null:
+        _analytics.markStartFailed();
         ref.read(errorHandlerProvider).handle(error);
         state = const CallRinging();
     }
@@ -475,6 +534,7 @@ class CallSessionController extends _$CallSessionController {
   Future<void> _reconnect() async {
     final attempt = _attempt;
     _leaveCall();
+    _analytics.leftRoom();
     _isAgentPresent = false;
     state = CallConnecting(isMuted: _isMuted, isSpeakerOn: _isSpeakerOn);
     final isReconnected = await _gateway.reconnectWithLatestToken();
@@ -482,6 +542,7 @@ class CallSessionController extends _$CallSessionController {
       return;
     }
     if (!isReconnected) {
+      _reportEndWith(CallEndPhase.connecting, CallEndCause.roomConnectFailed);
       _showNotice(CallConnectionNoticeKind.connectionFailed);
       return;
     }
@@ -524,6 +585,7 @@ class CallSessionController extends _$CallSessionController {
     );
     // 타이머는 화면 갱신용이고 값은 시각 차이로 계산해 타이머가 멈췄다 돌아와도 맞다.
     _timers.startElapsedRefresh(() {
+      unawaited(_analytics.refreshAudioRoute());
       _updateInProgress(
         (phase) => phase.copyWith(elapsed: _clock().difference(startedAt)),
       );
@@ -533,6 +595,8 @@ class CallSessionController extends _$CallSessionController {
 
   void _handleRoomEvent(CallRoomEvent event) {
     switch (event) {
+      case CallRoomConnected(:final isAgentPresent):
+        _analytics.roomConnected(isAgentPresent: isAgentPresent);
       case CallRoomAgentPresent():
         _handleAgentPresent();
       case CallRoomReconnecting():
@@ -552,6 +616,7 @@ class CallSessionController extends _$CallSessionController {
   }
 
   void _handleAgentPresent() {
+    _analytics.agentJoined();
     _isAgentPresent = true;
     final current = state;
     if (current is CallConnecting) {
@@ -611,11 +676,18 @@ class CallSessionController extends _$CallSessionController {
     );
     switch (termination) {
       case CallEndedNormally():
+        _reportEnd(
+          cause == CallDisconnectCause.localHangup
+              ? CallEndCause.userHangup
+              : CallEndCause.roomClosed,
+        );
         _playEndToneIfCallStarted();
         _finish(_destinationAfterCall());
       case CallEndedByAgentError():
+        _reportEnd(CallEndCause.agentError);
         _showNotice(CallConnectionNoticeKind.connectionFailed);
       case CallEndedByLimit(:final limitKind):
+        _reportEnd(CallEndCause.limitReached);
         _playEndToneIfCallStarted();
         _stopAttempt(
           CallLimitReached(limitKind: limitKind, callStarted: _callStarted),
@@ -626,12 +698,14 @@ class CallSessionController extends _$CallSessionController {
   }
 
   void _showNotice(CallConnectionNoticeKind kind) {
+    _noticeEndPhase = callEndPhaseOf(state);
     _stopAttempt(CallConnectionNotice(kind: kind, callStarted: _callStarted));
   }
 
   /// 진행 중인 시도를 멈추고 [phase]로 바꾼다. 세대를 올려 늦게 끝난 비동기 작업이 이 상태를 덮지 않게 한다.
   void _stopAttempt(CallPhase phase) {
     _attempt += 1;
+    _analytics.stopWaiting();
     _leaveCall();
     state = phase;
   }
@@ -641,6 +715,7 @@ class CallSessionController extends _$CallSessionController {
 
   /// 워커가 보이기 전에 끝낸다. 시작·연결 결과는 버리고 방을 나간다(재접속 중이었다면 피드백으로 간다).
   void _endWhileWaitingForAgent() {
+    _reportEnd(CallEndCause.userLeftWaiting);
     if (state is CallConnecting) {
       unawaited(_disconnectLoggingFailure());
     }
@@ -714,10 +789,35 @@ class CallSessionController extends _$CallSessionController {
   Future<void> _applySpeakerOutputPreferred(bool isSpeakerOn) async {
     try {
       await _gateway.setSpeakerOutputPreferred(isSpeakerOn);
+      unawaited(_analytics.refreshAudioRoute());
     } on Object catch (error) {
       if (ref.mounted) {
         _logWarning('출력 경로 변경 실패', error);
       }
+    }
+  }
+
+  /// 현재 단계를 종료 단계로 해서 `call_end`를 보낸다. 상태를 바꾸기 전에 불러야 한다.
+  bool _reportEnd(CallEndCause cause) {
+    final phase = callEndPhaseOf(state);
+    return phase != null && _reportEndWith(phase, cause);
+  }
+
+  bool _reportEndWith(CallEndPhase phase, CallEndCause cause) =>
+      _analytics.reportEnd(phase: phase, cause: cause, isMuted: _isMuted);
+
+  /// 안내 카드를 닫을 때 아직 보내지 않은 `call_end`를 보낸다. 연결 실패 카드는 뜰 때 이미 보냈다.
+  void _reportEndOnNoticeClose(CallConnectionNoticeKind kind) {
+    switch (kind) {
+      case CallConnectionNoticeKind.connectionFailed:
+        return;
+      case CallConnectionNoticeKind.connectionTimeout:
+        _reportEndWith(CallEndPhase.connecting, CallEndCause.agentTimeout);
+      case CallConnectionNoticeKind.connectionLost:
+        final phase = _noticeEndPhase;
+        if (phase != null) {
+          _reportEndWith(phase, CallEndCause.connectionLost);
+        }
     }
   }
 
