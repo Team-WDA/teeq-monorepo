@@ -25,6 +25,9 @@ final class CallSessionAnalytics {
   bool _hasStartFailed = false;
   bool _hasReportedEnd = false;
   bool _hasAgentJoined = false;
+
+  /// 지금 접속한 방에서 워커를 감지했는지 여부. 재접속하면 다시 기다린다.
+  bool _isAgentInRoom = false;
   int _agentWaitMilliseconds = 0;
   DateTime? _waitStartedAt;
   CallAudioRoute? _audioRoute;
@@ -38,6 +41,7 @@ final class CallSessionAnalytics {
     _hasStartFailed = false;
     _hasReportedEnd = false;
     _hasAgentJoined = false;
+    _isAgentInRoom = false;
     _agentWaitMilliseconds = 0;
     _waitStartedAt = null;
     _audioRoute = null;
@@ -51,24 +55,28 @@ final class CallSessionAnalytics {
     _hasStartFailed = true;
   }
 
-  /// 방에 접속했다. 워커가 아직 없고 한 번도 감지되지 않았다면 대기 측정을 시작한다.
+  /// 방에 접속했다. 이 방에서 워커를 아직 감지하지 못했으면 대기 측정을 시작한다.
   void roomConnected({required bool isAgentPresent}) {
     if (isAgentPresent) {
       agentJoined();
       return;
     }
-    if (_hasAgentJoined) {
+    if (_isAgentInRoom) {
       return;
     }
     _waitStartedAt ??= clock();
   }
 
   /// 재접속 전에 방을 떠난다. 대기 측정을 멈추고 이후 워커 재감지를 받는다.
-  void leftRoom() => _stopMeasuringWait();
+  void leftRoom() {
+    _stopMeasuringWait();
+    _isAgentInRoom = false;
+  }
 
   void agentJoined() {
     _stopMeasuringWait();
     _hasAgentJoined = true;
+    _isAgentInRoom = true;
   }
 
   /// 안내 카드 등으로 워커 대기를 멈춘다. 카드가 떠 있는 시간은 대기에 넣지 않는다.
