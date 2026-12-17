@@ -5,6 +5,13 @@ sealed class CallRoomEvent {
   const CallRoomEvent();
 }
 
+/// 방 접속이 끝났다. [isAgentPresent]는 접속 시점에 워커가 이미 방에 있었는지 여부다.
+final class CallRoomConnected extends CallRoomEvent {
+  const CallRoomConnected({required this.isAgentPresent});
+
+  final bool isAgentPresent;
+}
+
 /// AI 워커(에이전트)가 방에 들어와 있다.
 final class CallRoomAgentPresent extends CallRoomEvent {
   const CallRoomAgentPresent();

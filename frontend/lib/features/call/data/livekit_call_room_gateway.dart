@@ -129,6 +129,11 @@ final class LiveKitCallRoomGateway implements CallRoomGateway {
     try {
       await room.connect(serverUrl, accessToken);
       _throwIfStale(room);
+      _emit(
+        CallRoomConnected(
+          isAgentPresent: room.remoteParticipants.values.any(_isAgent),
+        ),
+      );
       await room.localParticipant?.setMicrophoneEnabled(!_isMicrophoneMuted);
       _throwIfStale(room);
     } on Object {
