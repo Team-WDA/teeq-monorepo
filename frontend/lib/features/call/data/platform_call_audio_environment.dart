@@ -8,8 +8,37 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:teeq/core/logging/app_log_level.dart';
 import 'package:teeq/core/logging/app_logger.dart';
 import 'package:teeq/features/call/domain/call_audio_environment.dart';
+import 'package:teeq/features/call/domain/call_audio_route.dart';
 
 part 'platform_call_audio_environment.g.dart';
+
+/// 안드로이드 통화 장치 종류를 소리 경로로 바꾼다. 표에 없으면 null.
+CallAudioRoute? callAudioRouteFromAndroid(AndroidAudioDeviceType type) =>
+    switch (type) {
+      AndroidAudioDeviceType.bluetoothSco ||
+      AndroidAudioDeviceType.bluetoothA2dp => CallAudioRoute.bluetooth,
+      AndroidAudioDeviceType.wiredHeadset ||
+      AndroidAudioDeviceType.wiredHeadphones ||
+      AndroidAudioDeviceType.usbHeadset ||
+      AndroidAudioDeviceType.usbDevice => CallAudioRoute.wired,
+      AndroidAudioDeviceType.builtInSpeaker => CallAudioRoute.speaker,
+      AndroidAudioDeviceType.builtInEarpiece => CallAudioRoute.earpiece,
+      _ => null,
+    };
+
+/// iOS 오디오 포트를 소리 경로로 바꾼다. 표에 없으면 null.
+CallAudioRoute? callAudioRouteFromIos(AVAudioSessionPort port) =>
+    switch (port) {
+      AVAudioSessionPort.bluetoothHfp ||
+      AVAudioSessionPort.bluetoothA2dp ||
+      AVAudioSessionPort.bluetoothLe => CallAudioRoute.bluetooth,
+      AVAudioSessionPort.headphones ||
+      AVAudioSessionPort.headsetMic ||
+      AVAudioSessionPort.usbAudio => CallAudioRoute.wired,
+      AVAudioSessionPort.builtInSpeaker => CallAudioRoute.speaker,
+      AVAudioSessionPort.builtInReceiver => CallAudioRoute.earpiece,
+      _ => null,
+    };
 
 /// `audio_session`의 장치 조회와 안드로이드 MethodChannel로 오디오 환경을 읽는다.
 /// 세션 설정·활성화·인터럽션 구독은 하지 않고 장치 조회만 한다.
@@ -35,6 +64,9 @@ final class PlatformCallAudioEnvironment implements CallAudioEnvironment {
   };
 
   final AppLogger _logger;
+
+  /// 안드로이드 장치 조회가 한 번이라도 실패하면(11 이하 포함) 이후에는 호출하지 않는다.
+  bool _isAndroidRouteUnavailable = false;
 
   @override
   Stream<bool> get headsetConnectionChanges async* {
@@ -74,6 +106,45 @@ final class PlatformCallAudioEnvironment implements CallAudioEnvironment {
     } on Object catch (error) {
       _logWarning('무음 모드 확인 실패', error);
       return false;
+    }
+  }
+
+  @override
+  Future<CallAudioRoute?> currentRoute() async {
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.iOS:
+        return _currentIosRoute();
+      case TargetPlatform.android:
+        return _currentAndroidRoute();
+      default:
+        return null;
+    }
+  }
+
+  Future<CallAudioRoute?> _currentIosRoute() async {
+    try {
+      final route = await AVAudioSession().currentRoute;
+      if (route.outputs.isEmpty) {
+        return null;
+      }
+      return callAudioRouteFromIos(route.outputs.first.portType);
+    } on Object catch (error) {
+      _logWarning('소리 경로 확인 실패', error);
+      return null;
+    }
+  }
+
+  Future<CallAudioRoute?> _currentAndroidRoute() async {
+    if (_isAndroidRouteUnavailable) {
+      return null;
+    }
+    try {
+      final device = await AndroidAudioManager().getCommunicationDevice();
+      return device == null ? null : callAudioRouteFromAndroid(device.type);
+    } on Object {
+      // 네이티브가 모든 예외를 같은 형태로 돌려주므로 종류와 무관하게 첫 실패 뒤에는 조회하지 않는다.
+      _isAndroidRouteUnavailable = true;
+      return null;
     }
   }
 
