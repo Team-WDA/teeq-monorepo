@@ -182,6 +182,28 @@ void main() {
     expect(analytics.hasStartFailed, isFalse);
   });
 
+  test('시작 실패를 남긴 채 새 시도를 시작하면 ringing start_failed를 먼저 보낸다', () {
+    analytics.markStartFailed();
+    analytics.startAttempt();
+
+    expect(gateway.loggedEvents.single.name, 'call_end');
+    expect(lastParameters()['end_phase'], 'ringing');
+    expect(lastParameters()['end_cause'], 'start_failed');
+    expect(lastParameters()['muted'], 0);
+  });
+
+  test('나갈 때 이미 보낸 시작 실패는 새 시도에서 다시 보내지 않는다', () {
+    analytics.markStartFailed();
+    analytics.reportEnd(
+      phase: CallEndPhase.ringing,
+      cause: CallEndCause.startFailed,
+      isMuted: false,
+    );
+    analytics.startAttempt();
+
+    expect(gateway.loggedEvents, hasLength(1));
+  });
+
   test('reportNoticeAction은 kind와 action을 보낸다', () {
     analytics.setCallSessionId('session-1');
     analytics.reportNoticeAction(

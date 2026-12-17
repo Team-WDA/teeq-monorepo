@@ -36,7 +36,15 @@ final class CallSessionAnalytics {
   bool get hasStartFailed => _hasStartFailed;
 
   /// 새 통화 시도를 시작하며 모든 값을 초기화한다.
+  /// 안내 카드 없이 실패한 시작을 아직 보내지 않았으면 먼저 보낸다.
   void startAttempt() {
+    if (_hasStartFailed) {
+      reportEnd(
+        phase: CallEndPhase.ringing,
+        cause: CallEndCause.startFailed,
+        isMuted: false,
+      );
+    }
     _callSessionId = '';
     _hasStartFailed = false;
     _hasReportedEnd = false;
