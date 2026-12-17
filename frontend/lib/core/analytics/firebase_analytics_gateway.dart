@@ -14,6 +14,10 @@ final class FirebaseAnalyticsGateway implements AnalyticsGateway {
       FirebaseAnalytics.instance.logScreenView(screenName: screenName);
 
   @override
+  Future<void> logEvent(String name, Map<String, Object> parameters) =>
+      FirebaseAnalytics.instance.logEvent(name: name, parameters: parameters);
+
+  @override
   Future<void> setUserId(String? userId) =>
       FirebaseAnalytics.instance.setUserId(id: userId);
 

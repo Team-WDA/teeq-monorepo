@@ -35,6 +35,7 @@ import 'package:teeq/features/home/domain/home_summary.dart';
 import 'package:teeq/features/home/presentation/home_summary_provider.dart';
 import 'package:teeq/features/onboarding/domain/character_type.dart';
 
+import '../../../../support/fake_analytics_gateway.dart';
 import '../../../../support/fake_feedback_repository.dart';
 import '../../../../support/fake_home_repository.dart';
 import '../../../../support/viewport_cases.dart';
@@ -123,6 +124,7 @@ typedef _Harness = ({
   ProviderContainer container,
   GoRouter router,
   _RecordingErrorHandler errorHandler,
+  FakeAnalyticsGateway analytics,
 });
 
 _Harness _buildHarness(
@@ -130,10 +132,12 @@ _Harness _buildHarness(
   FakeHomeRepository? homeRepository,
 }) {
   final errorHandler = _RecordingErrorHandler();
+  final analytics = FakeAnalyticsGateway();
   final container = ProviderContainer(
     // 실패 응답이 재시도되지 않도록 한다.
     retry: (retryCount, error) => null,
     overrides: [
+      ...analyticsTestOverrides(analytics),
       feedbackRepositoryProvider.overrideWithValue(feedbackRepository),
       homeRepositoryProvider.overrideWithValue(
         homeRepository ?? FakeHomeRepository(summary: _summary),
@@ -173,7 +177,12 @@ _Harness _buildHarness(
     ],
   );
   addTearDown(router.dispose);
-  return (container: container, router: router, errorHandler: errorHandler);
+  return (
+    container: container,
+    router: router,
+    errorHandler: errorHandler,
+    analytics: analytics,
+  );
 }
 
 Widget _app(_Harness harness) => UncontrolledProviderScope(
@@ -758,6 +767,98 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(_homePageText), findsOneWidget);
+    });
+
+    testWidgets('completionScreen_logsInvitationViewWhenSheetShown', (
+      tester,
+    ) async {
+      final harness = await _pumpCompletion(
+        tester,
+        FakeFeedbackRepository(
+          status: _laterCallStatus,
+          detailedFeedbackInvited: true,
+        ),
+        previousCallRecallRequired: true,
+      );
+
+      expect(harness.analytics.loggedEvents.single.name, 'detail_invite_view');
+      expect(harness.analytics.loggedEvents.single.parameters, {
+        'call_session_id': _callSessionId,
+        'call_index': 3,
+      });
+    });
+
+    testWidgets('completionScreen_logsInvitationAcceptOnAccept', (
+      tester,
+    ) async {
+      final harness = await _pumpCompletion(
+        tester,
+        FakeFeedbackRepository(
+          status: _laterCallStatus,
+          detailedFeedbackInvited: true,
+        ),
+        previousCallRecallRequired: true,
+      );
+
+      await tester.tap(find.text('자세히 알려주기'));
+      await tester.pumpAndSettle();
+
+      expect(harness.analytics.loggedEvents.map((event) => event.name), [
+        'detail_invite_view',
+        'detail_invite_accept',
+      ]);
+    });
+
+    testWidgets('completionScreen_logsInvitationDismissOnDecline', (
+      tester,
+    ) async {
+      final harness = await _pumpCompletion(
+        tester,
+        FakeFeedbackRepository(
+          status: _laterCallStatus,
+          detailedFeedbackInvited: true,
+        ),
+        previousCallRecallRequired: true,
+      );
+
+      await tester.tap(find.text('다음에 할게'));
+      await tester.pumpAndSettle();
+
+      expect(harness.analytics.loggedEvents.map((event) => event.name), [
+        'detail_invite_view',
+        'detail_invite_dismiss',
+      ]);
+    });
+
+    testWidgets('completionScreen_logsInvitationDismissOnScrimTap', (
+      tester,
+    ) async {
+      final harness = await _pumpCompletion(
+        tester,
+        FakeFeedbackRepository(
+          status: _laterCallStatus,
+          detailedFeedbackInvited: true,
+        ),
+        previousCallRecallRequired: true,
+      );
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      expect(harness.analytics.loggedEvents.map((event) => event.name), [
+        'detail_invite_view',
+        'detail_invite_dismiss',
+      ]);
+    });
+
+    testWidgets('completionScreen_logsNothingWhenNotInvited', (tester) async {
+      final harness = await _pumpCompletion(
+        tester,
+        FakeFeedbackRepository(status: _laterCallStatus),
+        previousCallRecallRequired: true,
+      );
+
+      expect(harness.analytics.loggedEvents, isEmpty);
     });
 
     testWidgets('completionScreen_hidesRecallRowOnFirstCall', (tester) async {
