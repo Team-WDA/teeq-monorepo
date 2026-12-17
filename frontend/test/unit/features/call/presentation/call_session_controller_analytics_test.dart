@@ -625,7 +625,7 @@ void main() {
       );
     });
 
-    test('안내 카드 없는 시작 실패 뒤 다시 받아 성공하면 start_failed가 남지 않는다', () {
+    test('안내 카드 없는 시작 실패 뒤 다시 받으면 그 실패를 먼저 보낸다', () {
       _runWithHarness((harness) {
         harness.answer();
         expect(harness.phase, isA<CallRinging>());
@@ -634,7 +634,10 @@ void main() {
         harness.controller.confirmEnd();
         harness.flush();
 
-        expect(harness.callEnds, [_callEnd('in_progress', 'user_hangup')]);
+        expect(harness.callEnds, [
+          _callEnd('ringing', 'start_failed', callSessionId: ''),
+          _callEnd('in_progress', 'user_hangup'),
+        ]);
       }, repository: _FailsOnceCallRepository());
     });
 
