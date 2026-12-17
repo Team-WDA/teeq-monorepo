@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:teeq/core/analytics/firebase_analytics_gateway.dart';
 import 'package:teeq/core/auth/current_member_controller.dart';
 import 'package:teeq/core/design/app_colors.dart';
 import 'package:teeq/core/design/app_layout.dart';
@@ -71,16 +72,31 @@ class _FeedbackCompletionScreenState
   }
 
   Future<void> _showInvitation(String characterName, int callIndex) async {
+    // await 뒤에는 ref를 쓸 수 없을 수 있어 먼저 읽어 둔다.
+    final analytics = ref.read(analyticsGatewayProvider);
+    unawaited(
+      analytics.logEvent('detail_invite_view', {
+        'call_session_id': widget.callSessionId,
+        'call_index': callIndex,
+      }),
+    );
     final choice = await showDetailedFeedbackInvitationSheet(
       context,
       characterName: characterName,
       callIndex: callIndex,
     );
+    final isAccepted = choice == DetailedFeedbackInvitationChoice.accept;
+    unawaited(
+      analytics.logEvent(
+        isAccepted ? 'detail_invite_accept' : 'detail_invite_dismiss',
+        {'call_session_id': widget.callSessionId, 'call_index': callIndex},
+      ),
+    );
     if (!mounted) {
       return;
     }
     // 시트를 그냥 닫은 경우(null)도 거절로 본다.
-    if (choice == DetailedFeedbackInvitationChoice.accept) {
+    if (isAccepted) {
       context.go(AppRoutes.detailedFeedbackLocation(widget.callSessionId));
     } else {
       _exitToHome();

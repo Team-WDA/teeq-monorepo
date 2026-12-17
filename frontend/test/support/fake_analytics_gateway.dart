@@ -8,10 +8,16 @@ class FakeAnalyticsGateway implements AnalyticsGateway {
   final List<String> loggedScreenNames = [];
   final List<String?> userIdCalls = [];
   final List<Map<String, num>> defaultEventParametersCalls = [];
+  final List<({String name, Map<String, Object> parameters})> loggedEvents = [];
 
   @override
   Future<void> logScreenView(String screenName) async {
     loggedScreenNames.add(screenName);
+  }
+
+  @override
+  Future<void> logEvent(String name, Map<String, Object> parameters) async {
+    loggedEvents.add((name: name, parameters: parameters));
   }
 
   @override
