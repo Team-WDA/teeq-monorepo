@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doThrow;
@@ -55,6 +56,7 @@ import kr.co.teeq.api.feedback.application.dto.response.FeedbackPageResponse;
 import kr.co.teeq.api.feedback.application.service.FeedbackQueryService;
 import kr.co.teeq.api.feedback.core.constant.RevisitIntention;
 import kr.co.teeq.api.member.application.dto.response.MemberSummaryResponse;
+import kr.co.teeq.api.member.application.service.MemberInternalService;
 import kr.co.teeq.api.member.application.service.MemberQueryService;
 import kr.co.teeq.api.member.core.constant.LoginType;
 import kr.co.teeq.api.member.core.repository.AdminRepository;
@@ -111,6 +113,9 @@ class AdminMemberDetailControllerTest {
 
     @MockitoBean
     private MemberQueryService memberQueryService;
+
+    @MockitoBean
+    private MemberInternalService memberInternalService;
 
     @MockitoBean
     private CallHistoryQueryService callHistoryQueryService;
@@ -718,9 +723,104 @@ class AdminMemberDetailControllerTest {
                 "href=\"/admin/onboarding-submissions\"")));
     }
 
+    @Test
+    void changeInternal_asAdmin_true_callsServiceAndRedirectsToMemberDetail() throws Exception {
+        mockMvc.perform(post(MEMBER_PATH + "/internal").with(asAdmin()).with(csrf()).param("internal", "true"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(header().string("Location", MEMBER_PATH));
+
+        verify(memberInternalService).changeInternal(MEMBER_ID, true);
+    }
+
+    @Test
+    void changeInternal_asAdmin_false_callsServiceWithFalse() throws Exception {
+        mockMvc.perform(post(MEMBER_PATH + "/internal").with(asAdmin()).with(csrf()).param("internal", "false"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(header().string("Location", MEMBER_PATH));
+
+        verify(memberInternalService).changeInternal(MEMBER_ID, false);
+    }
+
+    @Test
+    void changeInternal_missingOrInvalidInternal_rejectsWithoutCallingService() throws Exception {
+        mockMvc.perform(post(MEMBER_PATH + "/internal").with(asAdmin()).with(csrf()))
+            .andExpect(status().isBadRequest())
+            .andExpect(view().name("admin/error"));
+        mockMvc.perform(post(MEMBER_PATH + "/internal").with(asAdmin()).with(csrf()).param("internal", "abc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(view().name("admin/error"));
+
+        verify(memberInternalService, never()).changeInternal(any(), anyBoolean());
+    }
+
+    @Test
+    void changeInternal_unknownMember_rendersNotFoundErrorPage() throws Exception {
+        doThrow(new CustomException(ErrorCode.MEMBER_NOT_FOUND)).when(memberInternalService)
+            .changeInternal(MEMBER_ID, true);
+
+        mockMvc.perform(post(MEMBER_PATH + "/internal").with(asAdmin()).with(csrf()).param("internal", "true"))
+            .andExpect(status().isNotFound())
+            .andExpect(view().name("admin/error"));
+    }
+
+    @Test
+    void changeInternal_anonymous_redirectsToLogin() throws Exception {
+        mockMvc.perform(post(MEMBER_PATH + "/internal").with(csrf()).param("internal", "true"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(header().string("Location", containsString("/admin/login")));
+
+        verify(memberInternalService, never()).changeInternal(any(), anyBoolean());
+    }
+
+    @Test
+    void changeInternal_withWrongCsrfToken_isForbidden() throws Exception {
+        mockMvc.perform(post(MEMBER_PATH + "/internal").with(asAdmin()).with(csrf().useInvalidToken())
+                .param("internal", "true"))
+            .andExpect(status().isForbidden());
+
+        verify(memberInternalService, never()).changeInternal(any(), anyBoolean());
+    }
+
+    @Test
+    void changeInternal_withoutCsrfToken_redirectsToLogin() throws Exception {
+        mockMvc.perform(post(MEMBER_PATH + "/internal").with(asAdmin()).param("internal", "true"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(header().string("Location", containsString("/admin/login")));
+
+        verify(memberInternalService, never()).changeInternal(any(), anyBoolean());
+    }
+
+    @Test
+    void hubHeader_regularMember_showsDesignateButtonWithoutBadge() throws Exception {
+        givenMember(false);
+
+        mockMvc.perform(get(PATH, MEMBER_ID).with(asAdmin()))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("action=\"" + MEMBER_PATH + "/internal\"")))
+            .andExpect(content().string(containsString("name=\"internal\" value=\"true\"")))
+            .andExpect(content().string(containsString("내부 계정으로 지정")))
+            .andExpect(content().string(not(containsString("내부 계정 해제"))))
+            .andExpect(content().string(not(containsString("member-internal-badge"))));
+    }
+
+    @Test
+    void hubHeader_internalMember_showsReleaseButtonAndBadge() throws Exception {
+        givenMember(true);
+
+        mockMvc.perform(get(PATH, MEMBER_ID).with(asAdmin()))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("name=\"internal\" value=\"false\"")))
+            .andExpect(content().string(containsString("내부 계정 해제")))
+            .andExpect(content().string(containsString("member-internal-badge")));
+    }
+
     private void givenMember() {
+        givenMember(false);
+    }
+
+    private void givenMember(boolean internal) {
         given(memberQueryService.getSummary(MEMBER_ID)).willReturn(new MemberSummaryResponse(MEMBER_ID, "테스터",
-            "foo@example.com", LoginType.GOOGLE, Instant.parse("2026-10-20T03:00:00Z"), false));
+            "foo@example.com", LoginType.GOOGLE, Instant.parse("2026-10-20T03:00:00Z"), internal));
         given(callHistoryQueryService.getMemberSummary(MEMBER_ID))
             .willReturn(new MemberCallSummaryResponse(0, 0, null, 0));
         given(callHistoryQueryService.search(any(), any())).willReturn(new CallHistoryPageResponse(List.of(), 0, 5, 0));

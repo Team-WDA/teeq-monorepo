@@ -60,6 +60,7 @@ body { margin: 0; background: var(--admin-page-background); color: var(--admin-t
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .page-head h1 { margin: 0; font-size: 20px; }
 .page-head p { margin: 4px 0 0; color: var(--admin-text-muted); }
+.member-hub-actions { display: flex; align-items: center; gap: 8px; }
 
 /* 위치 경로(하위 화면 제목 위)와 화면 안의 탭 줄 */
 .breadcrumb { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 13px; color: var(--admin-text-muted); }

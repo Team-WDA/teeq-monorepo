@@ -46,6 +46,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.util.StringUtils;
 
 @WebMvcTest(controllers = AdminMemberController.class)
 @ActiveProfiles("test")
@@ -94,6 +95,22 @@ class AdminMemberControllerTest {
         verify(memberQueryService).search(eq(new MemberSearchRequest(null, null)), pageable.capture());
         assertThat(pageable.getValue().getPageNumber()).isZero();
         assertThat(pageable.getValue().getPageSize()).isEqualTo(20);
+    }
+
+    @Test
+    void members_internalMember_showsInternalBadgeOnlyForThatRow() throws Exception {
+        given(memberQueryService.search(any(), any())).willReturn(pageOf(List.of(completeMember(), internalMember()),
+            0, 20, 2));
+
+        String html = mockMvc.perform(get(PATH).with(asAdmin()))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        assertThat(StringUtils.countOccurrencesOf(html, "member-internal-badge")).isEqualTo(1);
+        String regularRow = html.substring(html.indexOf("테스터"), html.indexOf("</tr>", html.indexOf("테스터")));
+        String internalRow = html.substring(html.indexOf("다른회원"), html.indexOf("</tr>", html.indexOf("다른회원")));
+        assertThat(regularRow).doesNotContain("member-internal-badge");
+        assertThat(internalRow).contains("member-internal-badge");
     }
 
     @Test
@@ -186,6 +203,11 @@ class AdminMemberControllerTest {
     private MemberSummaryResponse completeMember() {
         return new MemberSummaryResponse(MEMBER_ID, "테스터", "foo@example.com", LoginType.GOOGLE,
             Instant.parse("2026-10-20T03:00:00Z"), false);
+    }
+
+    private MemberSummaryResponse internalMember() {
+        return new MemberSummaryResponse(OTHER_MEMBER_ID, "다른회원", "bar@example.com", LoginType.APPLE,
+            Instant.parse("2026-10-21T03:00:00Z"), true);
     }
 
     private MemberSummaryResponse otherMember() {

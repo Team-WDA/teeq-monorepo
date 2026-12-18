@@ -23,6 +23,7 @@ import kr.co.teeq.api.call.core.constant.CallUsageUnit;
 import kr.co.teeq.api.feedback.application.dto.request.FeedbackSearchRequest;
 import kr.co.teeq.api.feedback.application.dto.response.FeedbackPageResponse;
 import kr.co.teeq.api.feedback.application.service.FeedbackQueryService;
+import kr.co.teeq.api.member.application.service.MemberInternalService;
 import kr.co.teeq.api.member.application.service.MemberQueryService;
 import kr.co.teeq.api.member.core.principal.AuthenticatedAdmin;
 import kr.co.teeq.api.onboarding.application.dto.request.OnboardingSubmissionSearchRequest;
@@ -49,7 +50,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * 회원 허브 화면. 회원 헤더(위치 경로, 기본 요약, 삭제 버튼)와 탭 줄 아래에 탭별 화면을 보인다.
+ * 회원 허브 화면. 회원 헤더(위치 경로, 기본 요약, 내부 계정 지정/해제·삭제 버튼)와 탭 줄 아래에 탭별 화면을 보인다.
  * 이 컨트롤러는 개요·통화 기록·통화 사용량·추가 통화 시간·온보딩 응답·버그 제보·피드백 탭을 다루고, 모든 탭 핸들러는 헤더가 읽는 모델 변수를 같은 방식으로 채운다.
  */
 @Hidden
@@ -69,6 +70,7 @@ public class AdminMemberDetailController {
     private static final int RECENT_CALL_COUNT = 5;
 
     private final MemberQueryService memberQueryService;
+    private final MemberInternalService memberInternalService;
     private final CallHistoryQueryService callHistoryQueryService;
     private final CallBonusService callBonusService;
     private final CallLimitService callLimitService;
@@ -170,6 +172,14 @@ public class AdminMemberDetailController {
         @PathVariable("call-bonus-id") UUID callBonusId) {
         callBonusService.cancel(admin.adminId(), memberId, callBonusId);
         return callBonusesRedirect(memberId);
+    }
+
+    // 내부 계정 지정(true)·해제(false). 토글이 아니라 목표 값을 받아 반복 요청에도 결과가 같고, 처리 뒤 회원 상세로 돌아간다
+    @LogMonitoring
+    @PostMapping("/internal")
+    public String changeInternal(@PathVariable("member-id") UUID memberId, @RequestParam boolean internal) {
+        memberInternalService.changeInternal(memberId, internal);
+        return "redirect:" + MEMBERS_PATH + memberId;
     }
 
     // 경로 회원으로 고정하므로 memberId 쿼리 파라미터는 받지 않는다(있어도 무시)
