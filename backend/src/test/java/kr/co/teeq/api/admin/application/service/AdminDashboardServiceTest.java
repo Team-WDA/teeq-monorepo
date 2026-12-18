@@ -140,7 +140,8 @@ class AdminDashboardServiceTest {
     void getDashboard_onboardingCompletionRate() {
         givenUsages(0, 0, 0, 900_000);
         given(memberRepository.countByDeletedFalseAndInternalFalse()).willReturn(100L);
-        given(onboardingSubmissionRepository.countSignedUpMembersWithActiveSubmissionExcludingInternal()).willReturn(82L);
+        given(onboardingSubmissionRepository.countSignedUpMembersWithActiveSubmissionExcludingInternal())
+            .willReturn(82L);
 
         AdminDashboardResponse response = createService().getDashboard();
 
@@ -151,7 +152,8 @@ class AdminDashboardServiceTest {
     void getDashboard_usesKoreaTodayBoundaries() {
         givenUsages(1_800, 3, 50_000, 900_000);
         given(memberRepository.countByDeletedFalseAndInternalFalse()).willReturn(1_942L);
-        given(memberRepository.countByCreatedAtGreaterThanEqualAndDeletedFalseAndInternalFalse(kstStart(TODAY))).willReturn(17L);
+        given(memberRepository.countByCreatedAtGreaterThanEqualAndDeletedFalseAndInternalFalse(kstStart(TODAY)))
+            .willReturn(17L);
 
         AdminDashboardResponse response = createService().getDashboard();
 
@@ -170,7 +172,8 @@ class AdminDashboardServiceTest {
         givenUsages(0, 0, 0, 900_000);
         Instant weekStart = Instant.parse("2026-10-13T15:00:00Z");
         Instant tomorrowStart = Instant.parse("2026-10-20T15:00:00Z");
-        given(callHistoryRepository.countReturningMembersExcludingInternal(weekStart, tomorrowStart, 2)).willReturn(128L);
+        given(callHistoryRepository.countReturningMembersExcludingInternal(weekStart, tomorrowStart, 2))
+            .willReturn(128L);
         given(requiredFeedbackRepository
             .countByCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalseAndCallHistoryMemberInternalFalse(
                 weekStart, tomorrowStart)).willReturn(38L);

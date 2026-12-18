@@ -259,8 +259,8 @@ class AdminHomeControllerTest {
             date = date.plusDays(1)) {
             dailyUsages.add(new CallUsageResponse(date, date.getDayOfMonth() * 100L, 1));
         }
-        return new AdminDashboardResponse(128, 1_942, 17, excludedInternalMemberCount, 312, 15_480, 0.82, 38, 8, 12, 6_000,
-            dailyUsages, monthUsedSeconds, monthLimitSeconds, (double) monthUsedSeconds / monthLimitSeconds,
+        return new AdminDashboardResponse(128, 1_942, 17, excludedInternalMemberCount, 312, 15_480, 0.82, 38, 8, 12,
+            6_000, dailyUsages, monthUsedSeconds, monthLimitSeconds, (double) monthUsedSeconds / monthLimitSeconds,
             recentMembers, recentFeedbacks, recentBonuses);
     }
 
