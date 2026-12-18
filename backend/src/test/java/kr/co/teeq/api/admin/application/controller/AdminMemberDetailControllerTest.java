@@ -720,7 +720,7 @@ class AdminMemberDetailControllerTest {
 
     private void givenMember() {
         given(memberQueryService.getSummary(MEMBER_ID)).willReturn(new MemberSummaryResponse(MEMBER_ID, "테스터",
-            "foo@example.com", LoginType.GOOGLE, Instant.parse("2026-10-20T03:00:00Z")));
+            "foo@example.com", LoginType.GOOGLE, Instant.parse("2026-10-20T03:00:00Z"), false));
         given(callHistoryQueryService.getMemberSummary(MEMBER_ID))
             .willReturn(new MemberCallSummaryResponse(0, 0, null, 0));
         given(callHistoryQueryService.search(any(), any())).willReturn(new CallHistoryPageResponse(List.of(), 0, 5, 0));

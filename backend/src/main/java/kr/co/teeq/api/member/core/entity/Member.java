@@ -47,6 +47,10 @@ public class Member extends BaseEntity {
     @Column
     private Instant lastGreetedAt;
 
+    // 팀원·테스트 계정 구분. true면 대시보드 사용자 지표에서 제외한다
+    @Column(nullable = false)
+    private boolean internal;
+
     // 가입은 닉네임과 필수 약관 동의를 받은 뒤에만 회원을 만든다. 가입 계정은 항상 USER다
     public static Member createMember(LoginType loginType, String firebaseUid, String email, String nickname) {
         Member member = new Member();
@@ -66,6 +70,14 @@ public class Member extends BaseEntity {
 
     public void markGreeted(Instant greetedAt) {
         this.lastGreetedAt = greetedAt;
+    }
+
+    public void markInternal() {
+        this.internal = true;
+    }
+
+    public void unmarkInternal() {
+        this.internal = false;
     }
 
 }

@@ -185,12 +185,12 @@ class AdminMemberControllerTest {
 
     private MemberSummaryResponse completeMember() {
         return new MemberSummaryResponse(MEMBER_ID, "테스터", "foo@example.com", LoginType.GOOGLE,
-            Instant.parse("2026-10-20T03:00:00Z"));
+            Instant.parse("2026-10-20T03:00:00Z"), false);
     }
 
     private MemberSummaryResponse otherMember() {
         return new MemberSummaryResponse(OTHER_MEMBER_ID, "다른회원", "bar@example.com", LoginType.APPLE,
-            Instant.parse("2026-10-21T03:00:00Z"));
+            Instant.parse("2026-10-21T03:00:00Z"), false);
     }
 
 }
