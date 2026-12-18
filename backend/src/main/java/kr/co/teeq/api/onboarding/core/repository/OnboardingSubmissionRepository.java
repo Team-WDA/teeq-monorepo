@@ -21,18 +21,19 @@ public interface OnboardingSubmissionRepository
     // 회원의 가장 최근 활성 제출(생성 시각 내림차순, 같으면 id 내림차순). 현재 persona 조회용
     Optional<OnboardingSubmission> findFirstByMemberIdAndDeletedFalseOrderByCreatedAtDescIdDesc(UUID memberId);
 
-    // 닉네임이 있는 활성(deleted = false) 회원 중 활성 제출(삭제되지 않은 답변이 하나 이상 있는 제출)이 있는
+    // 닉네임이 있는 활성(deleted = false) 비내부 회원 중 활성 제출(삭제되지 않은 답변이 하나 이상 있는 제출)이 있는
     // 서로 다른 회원 수(관리자 홈의 온보딩 완료율 분자). 활성 여부는 OnboardingSubmissionSpecifications.active와 같은 기준이다
     @Query("""
         select count(distinct s.member.id)
         from OnboardingSubmission s
         where s.member.deleted = false
+          and s.member.internal = false
           and s.member.nickname is not null
           and exists (
               select 1 from OnboardingAnswer a
               where a.submission = s
                 and a.deleted = false)
         """)
-    long countSignedUpMembersWithActiveSubmission();
+    long countSignedUpMembersWithActiveSubmissionExcludingInternal();
 
 }

@@ -139,8 +139,8 @@ class AdminDashboardServiceTest {
     @Test
     void getDashboard_onboardingCompletionRate() {
         givenUsages(0, 0, 0, 900_000);
-        given(memberRepository.countByDeletedFalse()).willReturn(100L);
-        given(onboardingSubmissionRepository.countSignedUpMembersWithActiveSubmission()).willReturn(82L);
+        given(memberRepository.countByDeletedFalseAndInternalFalse()).willReturn(100L);
+        given(onboardingSubmissionRepository.countSignedUpMembersWithActiveSubmissionExcludingInternal()).willReturn(82L);
 
         AdminDashboardResponse response = createService().getDashboard();
 
@@ -150,8 +150,8 @@ class AdminDashboardServiceTest {
     @Test
     void getDashboard_usesKoreaTodayBoundaries() {
         givenUsages(1_800, 3, 50_000, 900_000);
-        given(memberRepository.countByDeletedFalse()).willReturn(1_942L);
-        given(memberRepository.countByCreatedAtGreaterThanEqualAndDeletedFalse(kstStart(TODAY))).willReturn(17L);
+        given(memberRepository.countByDeletedFalseAndInternalFalse()).willReturn(1_942L);
+        given(memberRepository.countByCreatedAtGreaterThanEqualAndDeletedFalseAndInternalFalse(kstStart(TODAY))).willReturn(17L);
 
         AdminDashboardResponse response = createService().getDashboard();
 
@@ -170,17 +170,72 @@ class AdminDashboardServiceTest {
         givenUsages(0, 0, 0, 900_000);
         Instant weekStart = Instant.parse("2026-10-13T15:00:00Z");
         Instant tomorrowStart = Instant.parse("2026-10-20T15:00:00Z");
-        given(callHistoryRepository.countReturningMembers(weekStart, tomorrowStart, 2)).willReturn(128L);
-        given(requiredFeedbackRepository.countByCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalse(
-            weekStart, tomorrowStart)).willReturn(38L);
-        given(detailedFeedbackRepository.countByCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalse(
-            weekStart, tomorrowStart)).willReturn(8L);
+        given(callHistoryRepository.countReturningMembersExcludingInternal(weekStart, tomorrowStart, 2)).willReturn(128L);
+        given(requiredFeedbackRepository
+            .countByCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalseAndCallHistoryMemberInternalFalse(
+                weekStart, tomorrowStart)).willReturn(38L);
+        given(detailedFeedbackRepository
+            .countByCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalseAndCallHistoryMemberInternalFalse(
+                weekStart, tomorrowStart)).willReturn(8L);
 
         AdminDashboardResponse response = createService().getDashboard();
 
         assertThat(response.weeklyReturningMembers()).isEqualTo(128);
         assertThat(response.recentFeedbackRequiredCount()).isEqualTo(38);
         assertThat(response.recentFeedbackDetailedCount()).isEqualTo(8);
+    }
+
+    @Test
+    void getDashboard_userMetrics_useInternalExcludingQueries() {
+        givenUsages(0, 0, 0, 900_000);
+        Instant weekStart = Instant.parse("2026-10-13T15:00:00Z");
+        Instant tomorrowStart = Instant.parse("2026-10-20T15:00:00Z");
+        given(memberRepository.countByDeletedFalseAndInternalFalse()).willReturn(1_900L);
+        given(memberRepository.countByCreatedAtGreaterThanEqualAndDeletedFalseAndInternalFalse(kstStart(TODAY)))
+            .willReturn(15L);
+        given(callHistoryRepository.countReturningMembersExcludingInternal(weekStart, tomorrowStart, 2))
+            .willReturn(120L);
+        given(onboardingSubmissionRepository.countSignedUpMembersWithActiveSubmissionExcludingInternal())
+            .willReturn(950L);
+        given(requiredFeedbackRepository
+            .countByCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalseAndCallHistoryMemberInternalFalse(
+                weekStart, tomorrowStart)).willReturn(30L);
+        given(detailedFeedbackRepository
+            .countByCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalseAndCallHistoryMemberInternalFalse(
+                weekStart, tomorrowStart)).willReturn(6L);
+
+        AdminDashboardResponse response = createService().getDashboard();
+
+        assertThat(response.totalMembers()).isEqualTo(1_900);
+        assertThat(response.todayJoinedMembers()).isEqualTo(15);
+        assertThat(response.weeklyReturningMembers()).isEqualTo(120);
+        assertThat(response.onboardingCompletionRate()).isEqualTo(0.5);
+        assertThat(response.recentFeedbackRequiredCount()).isEqualTo(30);
+        assertThat(response.recentFeedbackDetailedCount()).isEqualTo(6);
+    }
+
+    @Test
+    void getDashboard_excludedInternalMemberCount_comesFromActiveInternalMembers() {
+        givenUsages(0, 0, 0, 900_000);
+        given(memberRepository.countByDeletedFalseAndInternalTrue()).willReturn(3L);
+
+        AdminDashboardResponse response = createService().getDashboard();
+
+        assertThat(response.excludedInternalMemberCount()).isEqualTo(3);
+    }
+
+    @Test
+    void getDashboard_onlyInternalMembers_onboardingRateIsZero() {
+        givenUsages(0, 0, 0, 900_000);
+        given(memberRepository.countByDeletedFalseAndInternalFalse()).willReturn(0L);
+        given(memberRepository.countByDeletedFalseAndInternalTrue()).willReturn(5L);
+
+        AdminDashboardResponse response = createService().getDashboard();
+
+        // 분모가 0이어도 0으로 나누지 않는다
+        assertThat(response.onboardingCompletionRate()).isEqualTo(0.0);
+        assertThat(response.totalMembers()).isZero();
+        assertThat(response.excludedInternalMemberCount()).isEqualTo(5);
     }
 
     @Test

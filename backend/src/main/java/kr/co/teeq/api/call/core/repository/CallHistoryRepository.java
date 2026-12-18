@@ -152,21 +152,24 @@ public interface CallHistoryRepository extends JpaRepository<CallHistory, UUID>,
         @Param("abnormalEndReasons") List<String> abnormalEndReasons);
 
     // 시작 시각이 [fromInclusive, toExclusive)인 활성(deleted = false) 기록 중 실패·대기 중·취소가 아닌 통화가
-    // minimumCalls회 이상인 서로 다른 회원 수(관리자 홈의 주간 재통화 회원)
+    // minimumCalls회 이상인 서로 다른 비내부 회원 수(관리자 홈의 주간 재통화 회원).
+    // member와 call_history 둘 다 deleted 컬럼이 있어 모든 컬럼을 별칭으로 한정한다
     @Query(value = """
         select count(*)
         from (
-            select member_id
-            from call_history
-            where deleted = false
-              and status not in ('FAILED', 'PENDING', 'CANCELLED')
-              and started_at >= :fromInclusive
-              and started_at < :toExclusive
-            group by member_id
+            select c.member_id
+            from call_history c
+            join member m on m.id = c.member_id
+            where c.deleted = false
+              and m.internal = false
+              and c.status not in ('FAILED', 'PENDING', 'CANCELLED')
+              and c.started_at >= :fromInclusive
+              and c.started_at < :toExclusive
+            group by c.member_id
             having count(*) >= :minimumCalls
         ) returning_member
         """, nativeQuery = true)
-    long countReturningMembers(@Param("fromInclusive") Instant fromInclusive,
+    long countReturningMembersExcludingInternal(@Param("fromInclusive") Instant fromInclusive,
         @Param("toExclusive") Instant toExclusive, @Param("minimumCalls") long minimumCalls);
 
     // 회원 통화 요약 결과. 별칭은 getter 이름과 같아야 한다

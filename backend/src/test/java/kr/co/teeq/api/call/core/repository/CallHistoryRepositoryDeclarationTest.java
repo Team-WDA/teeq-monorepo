@@ -67,6 +67,22 @@ class CallHistoryRepositoryDeclarationTest {
             .contains(CallHistoryRepository.AbnormalCallRow.class.getSimpleName());
     }
 
+    // member와 call_history 둘 다 deleted 컬럼이 있어 조인 뒤 한정자가 없으면 PostgreSQL이 모호하다고 거부한다.
+    // 리포지토리를 목으로 쓰는 단위 테스트로는 잡히지 않으므로 SQL 문자열로 고정한다
+    @Test
+    void countReturningMembersExcludingInternal_declaresQualifiedJoinQuery() throws NoSuchMethodException {
+        Method method = CallHistoryRepository.class.getMethod(
+            "countReturningMembersExcludingInternal", Instant.class, Instant.class, long.class);
+
+        Query query = method.getAnnotation(Query.class);
+
+        assertThat(query.nativeQuery()).isTrue();
+        assertThat(query.value()).contains("join member m on m.id = c.member_id", "m.internal = false")
+            .contains("c.deleted = false", "c.started_at >= :fromInclusive", "c.started_at < :toExclusive")
+            .contains("group by c.member_id", "having count(*) >= :minimumCalls")
+            .doesNotContain("where deleted = false");
+    }
+
     @Test
     void findLatestFeedbackableCall_declaresFeedbackableRuleQuery() throws NoSuchMethodException {
         Method method = CallHistoryRepository.class.getMethod(
