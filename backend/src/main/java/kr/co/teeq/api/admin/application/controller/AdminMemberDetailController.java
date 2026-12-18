@@ -50,7 +50,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * 회원 허브 화면. 회원 헤더(위치 경로, 기본 요약, 삭제 버튼)와 탭 줄 아래에 탭별 화면을 보인다.
- * 이 컨트롤러는 개요·통화 기록·통화 사용량·추가 통화 시간·온보딩 응답·버그 제보·피드백 탭을 다루고, 모든 탭 핸들러는 헤더가 읽는 모델 변수를 같은 방식으로 채운다.
+ * 이 컨트롤러는 개요·통화 기록·통화 사용량·통화 한도·온보딩 응답·버그 제보·피드백 탭을 다루고, 모든 탭 핸들러는 헤더가 읽는 모델 변수를 같은 방식으로 채운다.
  */
 @Hidden
 @Controller
@@ -290,7 +290,7 @@ public class AdminMemberDetailController {
         return builder.queryParam("page", page).build().encode().toUriString();
     }
 
-    // 추가 통화 시간 탭 화면 변수: 오늘 한도 현황, 누적 통화 요약, 부여 이력
+    // 통화 한도 탭 화면 변수: 오늘 한도 현황, 누적 통화 요약, 부여 이력
     private void addCallBonusAttributes(Model model, UUID memberId) {
         addHubAttributes(model, memberId, AdminTabs.MEMBER_CALL_BONUSES_KEY);
         model.addAttribute("todayLimit", callLimitService.getTodayLimit(memberId));

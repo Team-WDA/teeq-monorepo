@@ -37,7 +37,7 @@ public final class AdminTabs {
             new AdminTab(MEMBER_OVERVIEW_KEY, "개요", memberPath),
             new AdminTab(MEMBER_CALLS_KEY, "통화 기록", memberPath + "/calls"),
             new AdminTab(MEMBER_CALL_USAGES_KEY, "통화 사용량", memberPath + "/call-usages"),
-            new AdminTab(MEMBER_CALL_BONUSES_KEY, "추가 통화 시간", memberPath + "/call-bonuses"),
+            new AdminTab(MEMBER_CALL_BONUSES_KEY, "통화 한도", memberPath + "/call-bonuses"),
             new AdminTab(MEMBER_ONBOARDING_SUBMISSIONS_KEY, "온보딩 응답", memberPath + "/onboarding-submissions"),
             new AdminTab(MEMBER_BUG_REPORTS_KEY, "버그 제보", memberPath + "/bug-reports"),
             new AdminTab(MEMBER_FEEDBACKS_KEY, "피드백", memberPath + "/feedbacks"));
