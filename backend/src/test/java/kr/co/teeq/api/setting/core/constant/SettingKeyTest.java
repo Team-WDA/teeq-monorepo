@@ -25,6 +25,11 @@ class SettingKeyTest {
     }
 
     @Test
+    void callMaxSecondsPerDay_defaultsTo180() {
+        assertThat(SettingKey.CALL_MAX_SECONDS_PER_DAY.defaultValue()).isEqualTo("180");
+    }
+
+    @Test
     void validate_greetingWithoutPlaceholder_throws() {
         assertThatThrownBy(() -> SettingKey.GREETING_DEFAULT_MESSAGE_POLITE.validate("오늘 하루 어땠어요?"))
             .isInstanceOfSatisfying(CustomException.class,

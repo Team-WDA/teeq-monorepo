@@ -10,7 +10,7 @@ public final class SettingKeyDisplayName {
 
     private static final Map<SettingKey, String> DISPLAY_NAMES = Map.ofEntries(
         Map.entry(SettingKey.CALL_MAX_SECONDS_PER_SESSION, "통화 1회 최대 시간(초)"),
-        Map.entry(SettingKey.CALL_MAX_SECONDS_PER_DAY, "회원별 하루 통화 한도(초)"),
+        Map.entry(SettingKey.CALL_MAX_SECONDS_PER_DAY, "신규 회원 기본 하루 통화 한도(초)"),
         Map.entry(SettingKey.CALL_MAX_SECONDS_PER_MONTH_TOTAL, "전체 월 통화 한도(초)"),
         Map.entry(SettingKey.CALL_MIN_START_SECONDS, "통화 시작 최소 잔여 시간(초)"),
         Map.entry(SettingKey.GREETING_DEFAULT_MESSAGE_CASUAL, "반말 기본 문구"),
