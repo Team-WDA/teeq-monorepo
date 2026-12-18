@@ -64,6 +64,8 @@ class CallLimitServiceTest {
     @BeforeEach
     void stubMemberId() {
         lenient().when(member.getId()).thenReturn(memberId);
+        // 회원별 한도가 없으면 전역 기본값을 따른다
+        lenient().when(member.getDailyCallLimitSeconds()).thenReturn(null);
     }
 
     private CallLimitService createService(Instant now) {
@@ -178,7 +180,7 @@ class CallLimitServiceTest {
 
         MemberTodayCallLimitResponse response = createService(NOON_KST).getTodayLimit(memberId);
 
-        assertThat(response).isEqualTo(new MemberTodayCallLimitResponse(1800, 0, 2000, 0));
+        assertThat(response).isEqualTo(new MemberTodayCallLimitResponse(1800, false, 1800, 0, 2000, 0));
     }
 
     @Test
@@ -190,7 +192,7 @@ class CallLimitServiceTest {
 
         MemberTodayCallLimitResponse response = createService(NOON_KST).getTodayLimit(memberId);
 
-        assertThat(response).isEqualTo(new MemberTodayCallLimitResponse(1800, 300, 400, 1700));
+        assertThat(response).isEqualTo(new MemberTodayCallLimitResponse(1800, false, 1800, 300, 400, 1700));
     }
 
     @Test
@@ -332,6 +334,123 @@ class CallLimitServiceTest {
         createService(nextMonthFirstSecond).checkStartable(member);
 
         verify(callHistoryRepository).sumDurationSecondsOfAllMembers(nextMonthFirstSecond, novemberEnd);
+    }
+
+    private void stubSessionAndStartSettings(long defaultDailyLimitSeconds) {
+        given(settingConfigService.getInt(SettingKey.CALL_MAX_SECONDS_PER_SESSION)).willReturn(1200L);
+        given(settingConfigService.getInt(SettingKey.CALL_MAX_SECONDS_PER_DAY)).willReturn(defaultDailyLimitSeconds);
+        given(settingConfigService.getInt(SettingKey.CALL_MIN_START_SECONDS)).willReturn(60L);
+    }
+
+    @Test
+    void getTodayStatus_memberHasOwnLimit_usesOwnLimit() {
+        stubSessionAndStartSettings(180);
+        given(member.getDailyCallLimitSeconds()).willReturn(1800);
+        stubUsedSeconds(0);
+
+        CallLimitStatusResponse response = createService(NOON_KST).getTodayStatus(member);
+
+        assertThat(response.remainingSeconds()).isEqualTo(1800);
+        assertThat(response.allowedSeconds()).isEqualTo(1200);
+        assertThat(response.canStart()).isTrue();
+    }
+
+    @Test
+    void getTodayStatus_memberWithoutOwnLimit_usesDefault() {
+        stubSessionAndStartSettings(180);
+        stubUsedSeconds(0);
+
+        CallLimitStatusResponse response = createService(NOON_KST).getTodayStatus(member);
+
+        assertThat(response.remainingSeconds()).isEqualTo(180);
+        assertThat(response.allowedSeconds()).isEqualTo(180);
+    }
+
+    @Test
+    void getTodayStatus_ownLimitPlusBonus_addsBonus() {
+        stubSessionAndStartSettings(180);
+        given(member.getDailyCallLimitSeconds()).willReturn(600);
+        given(callHistoryRepository.sumDurationSeconds(memberId, TODAY_START, TODAY_END)).willReturn(100L);
+        stubBonusSeconds(300);
+
+        CallLimitStatusResponse response = createService(NOON_KST).getTodayStatus(member);
+
+        assertThat(response.remainingSeconds()).isEqualTo(800);
+    }
+
+    @Test
+    void getTodayStatus_usedMoreThanOwnLimit_remainingIsZero() {
+        stubSessionAndStartSettings(180);
+        given(member.getDailyCallLimitSeconds()).willReturn(100);
+        stubUsedSeconds(400);
+
+        CallLimitStatusResponse response = createService(NOON_KST).getTodayStatus(member);
+
+        assertThat(response.remainingSeconds()).isZero();
+        assertThat(response.canStart()).isFalse();
+    }
+
+    @Test
+    void getTodayLimit_reportsCustomizationAndDefault() {
+        given(settingConfigService.getInt(SettingKey.CALL_MAX_SECONDS_PER_DAY)).willReturn(180L);
+        given(memberRepository.findByIdAndDeletedFalse(memberId)).willReturn(Optional.of(member));
+        given(member.getDailyCallLimitSeconds()).willReturn(1800);
+        stubUsedSeconds(0);
+
+        MemberTodayCallLimitResponse customized = createService(NOON_KST).getTodayLimit(memberId);
+
+        assertThat(customized.dailyLimitSeconds()).isEqualTo(1800);
+        assertThat(customized.dailyLimitCustomized()).isTrue();
+        assertThat(customized.defaultDailyLimitSeconds()).isEqualTo(180);
+    }
+
+    @Test
+    void getTodayLimit_withoutOwnLimit_reportsDefault() {
+        given(settingConfigService.getInt(SettingKey.CALL_MAX_SECONDS_PER_DAY)).willReturn(180L);
+        given(memberRepository.findByIdAndDeletedFalse(memberId)).willReturn(Optional.of(member));
+        stubUsedSeconds(0);
+
+        MemberTodayCallLimitResponse inherited = createService(NOON_KST).getTodayLimit(memberId);
+
+        assertThat(inherited.dailyLimitSeconds()).isEqualTo(180);
+        assertThat(inherited.dailyLimitCustomized()).isFalse();
+        assertThat(inherited.defaultDailyLimitSeconds()).isEqualTo(180);
+    }
+
+    @Test
+    void changeDailyLimit_updatesFoundMember() {
+        given(memberRepository.findByIdAndDeletedFalse(memberId)).willReturn(Optional.of(member));
+
+        createService(NOON_KST).changeDailyLimit(memberId, 600);
+
+        verify(member).changeDailyCallLimitSeconds(600);
+    }
+
+    @Test
+    void resetDailyLimit_clearsMemberLimit() {
+        given(memberRepository.findByIdAndDeletedFalse(memberId)).willReturn(Optional.of(member));
+
+        createService(NOON_KST).resetDailyLimit(memberId);
+
+        verify(member).changeDailyCallLimitSeconds(null);
+    }
+
+    @Test
+    void changeDailyLimit_unknownMember_throwsMemberNotFound() {
+        given(memberRepository.findByIdAndDeletedFalse(memberId)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> createService(NOON_KST).changeDailyLimit(memberId, 600))
+            .isInstanceOfSatisfying(CustomException.class,
+                exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.MEMBER_NOT_FOUND));
+    }
+
+    @Test
+    void resetDailyLimit_unknownMember_throwsMemberNotFound() {
+        given(memberRepository.findByIdAndDeletedFalse(memberId)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> createService(NOON_KST).resetDailyLimit(memberId))
+            .isInstanceOfSatisfying(CustomException.class,
+                exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.MEMBER_NOT_FOUND));
     }
 
 }
