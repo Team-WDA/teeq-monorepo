@@ -43,4 +43,22 @@ class MemberTest {
         assertThat(member.getLastGreetedAt()).isEqualTo(greetedAt);
     }
 
+    @Test
+    void createMember_newMember_hasNoDailyCallLimit() {
+        Member member = Member.createMember(LoginType.APPLE, "uid", "a@b.c", "닉네임");
+
+        assertThat(member.getDailyCallLimitSeconds()).isNull();
+    }
+
+    @Test
+    void changeDailyCallLimitSeconds_setsAndClearsValue() {
+        Member member = Member.createMember(LoginType.APPLE, "uid", "a@b.c", "닉네임");
+
+        member.changeDailyCallLimitSeconds(600);
+        assertThat(member.getDailyCallLimitSeconds()).isEqualTo(600);
+
+        member.changeDailyCallLimitSeconds(null);
+        assertThat(member.getDailyCallLimitSeconds()).isNull();
+    }
+
 }

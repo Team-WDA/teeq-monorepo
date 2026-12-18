@@ -47,6 +47,10 @@ public class Member extends BaseEntity {
     @Column
     private Instant lastGreetedAt;
 
+    // 회원별 하루 기본 통화 한도(초). null이면 전역 설정값을 쓴다
+    @Column
+    private Integer dailyCallLimitSeconds;
+
     // 가입은 닉네임과 필수 약관 동의를 받은 뒤에만 회원을 만든다. 가입 계정은 항상 USER다
     public static Member createMember(LoginType loginType, String firebaseUid, String email, String nickname) {
         Member member = new Member();
@@ -66,6 +70,11 @@ public class Member extends BaseEntity {
 
     public void markGreeted(Instant greetedAt) {
         this.lastGreetedAt = greetedAt;
+    }
+
+    // null을 넘기면 개별 한도를 지우고 전역 기본값을 따른다
+    public void changeDailyCallLimitSeconds(Integer dailyCallLimitSeconds) {
+        this.dailyCallLimitSeconds = dailyCallLimitSeconds;
     }
 
 }
