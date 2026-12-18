@@ -52,6 +52,24 @@ public class CallLimitService {
         return calculateTodayLimit(member);
     }
 
+    // 관리자용: 회원별 하루 기본 한도를 지정한다
+    @Transactional
+    public void changeDailyLimit(UUID memberId, int dailyLimitSeconds) {
+        updateDailyLimit(memberId, dailyLimitSeconds);
+    }
+
+    // 관리자용: 회원별 한도를 지워 전역 기본값을 따르게 한다
+    @Transactional
+    public void resetDailyLimit(UUID memberId) {
+        updateDailyLimit(memberId, null);
+    }
+
+    private void updateDailyLimit(UUID memberId, Integer dailyLimitSeconds) {
+        Member member = memberRepository.findByIdAndDeletedFalse(memberId)
+            .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
+        member.changeDailyCallLimitSeconds(dailyLimitSeconds);
+    }
+
     // 통화를 시작할 수 있으면 이번 통화의 허용 시간(초)과 그 값을 정한 한도의 종류를 돌려준다.
     // 개인 일 한도가 부족하면 CALL_LIMIT_INSUFFICIENT, 서비스 월 한도가 부족하면 CALL_SERVICE_LIMIT_EXCEEDED로 거부한다
     @Transactional(readOnly = true)
@@ -82,7 +100,11 @@ public class CallLimitService {
     }
 
     private MemberTodayCallLimitResponse calculateTodayLimit(Member member) {
-        long maxSecondsPerDay = settingConfigService.getInt(SettingKey.CALL_MAX_SECONDS_PER_DAY);
+        long defaultSecondsPerDay = settingConfigService.getInt(SettingKey.CALL_MAX_SECONDS_PER_DAY);
+        // 회원별 한도가 있으면 전역 기본값 대신 그 값을 이 회원의 기본 한도로 쓴다
+        Integer memberSecondsPerDay = member.getDailyCallLimitSeconds();
+        boolean dailyLimitCustomized = memberSecondsPerDay != null;
+        long maxSecondsPerDay = dailyLimitCustomized ? memberSecondsPerDay : defaultSecondsPerDay;
 
         // 하루는 KST 0시 기준이며, 통화 시작 시각이 속한 날에 전체 시간을 집계한다
         LocalDate today = clock.instant().atZone(koreaZoneId).toLocalDate();
@@ -94,7 +116,8 @@ public class CallLimitService {
 
         // 관리자가 일 한도를 낮춰 사용량이 한도를 넘더라도 남은 시간은 음수가 되지 않는다
         long remainingSeconds = Math.max(0, maxSecondsPerDay + bonusSeconds - usedSeconds);
-        return new MemberTodayCallLimitResponse(maxSecondsPerDay, bonusSeconds, usedSeconds, remainingSeconds);
+        return new MemberTodayCallLimitResponse(maxSecondsPerDay, dailyLimitCustomized, defaultSecondsPerDay,
+            bonusSeconds, usedSeconds, remainingSeconds);
     }
 
 }

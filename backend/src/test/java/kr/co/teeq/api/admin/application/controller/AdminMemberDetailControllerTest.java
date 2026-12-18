@@ -533,7 +533,7 @@ class AdminMemberDetailControllerTest {
         givenMember();
         given(callBonusService.getAll(MEMBER_ID)).willReturn(List.of(activeBonus(), canceledBonus()));
         given(callLimitService.getTodayLimit(MEMBER_ID))
-            .willReturn(new MemberTodayCallLimitResponse(1_800, 600, 700, 1_700));
+            .willReturn(new MemberTodayCallLimitResponse(1_800, false, 1_800, 600, 700, 1_700));
     }
 
     private CallBonusResponse activeBonus() {
