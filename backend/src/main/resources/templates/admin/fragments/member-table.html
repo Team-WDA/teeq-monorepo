@@ -19,6 +19,7 @@
             <a class="link link-primary" th:href="@{/admin/members/{memberId}(memberId=${member.id})}">
               <span th:text="${member.nickname}">닉네임</span>
             </a>
+            <span th:if="${member.internal}" class="badge badge-ghost badge-sm member-internal-badge">내부</span>
           </td>
           <td th:text="${member.email}">user@example.com</td>
           <td th:text="${member.loginType}">APPLE</td>

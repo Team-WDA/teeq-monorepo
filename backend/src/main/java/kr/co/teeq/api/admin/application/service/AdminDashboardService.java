@@ -33,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 관리자 대시보드 홈 집계. 열 때마다 읽기 전용 쿼리로 계산하며 "오늘"·"이번 달"은 KST 기준이다.
  * 통화 횟수·시간은 통화 사용량 화면과 숫자가 같도록 {@link CallUsageService}를 재사용한다.
+ * 사용자 지표(주간 재통화·총 회원·오늘 가입·온보딩 완료율·7일 피드백)는 내부 계정을 빼고, 통화·한도·보너스는 전체를 센다.
  */
 @Service
 @RequiredArgsConstructor
@@ -75,18 +76,24 @@ public class AdminDashboardService {
         LocalDate monthStart = today.withDayOfMonth(1);
         LocalDate monthEnd = today.with(TemporalAdjusters.lastDayOfMonth());
 
+        long activeMemberCount = memberRepository.countByDeletedFalseAndInternalFalse();
+
         return new AdminDashboardResponse(
-            callHistoryRepository.countReturningMembers(weekStart, tomorrowStart, RETURNING_MINIMUM_CALLS),
-            memberRepository.countByDeletedFalse(),
-            memberRepository.countByCreatedAtGreaterThanEqualAndDeletedFalse(todayStart),
+            callHistoryRepository.countReturningMembersExcludingInternal(weekStart, tomorrowStart,
+                RETURNING_MINIMUM_CALLS),
+            activeMemberCount,
+            memberRepository.countByCreatedAtGreaterThanEqualAndDeletedFalseAndInternalFalse(todayStart),
+            memberRepository.countByDeletedFalseAndInternalTrue(),
             todayUsage.callCount(),
             todayUsage.usedSeconds(),
-            ratio(onboardingSubmissionRepository.countSignedUpMembersWithActiveSubmission(),
-                memberRepository.countByDeletedFalse()),
-            requiredFeedbackRepository.countByCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalse(
-                weekStart, tomorrowStart),
-            detailedFeedbackRepository.countByCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalse(
-                weekStart, tomorrowStart),
+            ratio(onboardingSubmissionRepository.countSignedUpMembersWithActiveSubmissionExcludingInternal(),
+                activeMemberCount),
+            requiredFeedbackRepository
+                .countByCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalseAndCallHistoryMemberInternalFalse(
+                    weekStart, tomorrowStart),
+            detailedFeedbackRepository
+                .countByCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalseAndCallHistoryMemberInternalFalse(
+                    weekStart, tomorrowStart),
             callBonusRepository.countActiveByBonusDateBetween(monthStart, monthEnd),
             callBonusRepository.sumActiveSecondsByBonusDateBetween(monthStart, monthEnd),
             dailyUsages,

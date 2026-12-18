@@ -47,6 +47,10 @@ public class Member extends BaseEntity {
     @Column
     private Instant lastGreetedAt;
 
+    // 팀원·테스트 계정 구분. true면 대시보드 사용자 지표에서 제외한다
+    @Column(nullable = false)
+    private boolean internal;
+
     // 회원별 하루 기본 통화 한도(초). null이면 전역 설정값을 쓴다
     @Column
     private Integer dailyCallLimitSeconds;
@@ -70,6 +74,14 @@ public class Member extends BaseEntity {
 
     public void markGreeted(Instant greetedAt) {
         this.lastGreetedAt = greetedAt;
+    }
+
+    public void markInternal() {
+        this.internal = true;
+    }
+
+    public void unmarkInternal() {
+        this.internal = false;
     }
 
     // null을 넘기면 개별 한도를 지우고 전역 기본값을 따른다

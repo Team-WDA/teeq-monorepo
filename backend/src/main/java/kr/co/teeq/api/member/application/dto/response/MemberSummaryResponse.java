@@ -10,12 +10,13 @@ public record MemberSummaryResponse(
     String nickname,
     String email,
     LoginType loginType,
-    Instant createdAt
+    Instant createdAt,
+    boolean internal
 ) {
 
     public static MemberSummaryResponse from(Member member) {
         return new MemberSummaryResponse(member.getId(), member.getNickname(), member.getEmail(),
-            member.getLoginType(), member.getCreatedAt());
+            member.getLoginType(), member.getCreatedAt(), member.isInternal());
     }
 
 }

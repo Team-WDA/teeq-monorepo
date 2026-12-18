@@ -33,6 +33,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.util.StringUtils;
 
 @WebMvcTest(controllers = AdminHomeController.class)
 @ActiveProfiles("test")
@@ -83,6 +84,36 @@ class AdminHomeControllerTest {
             .andExpect(content().string(containsString("href=\"/admin/settings\"")))
             .andExpect(content().string(containsString("href=\"/admin/members\"")))
             .andExpect(content().string(containsString("href=\"/admin/onboarding-submissions\"")));
+    }
+
+    @Test
+    void home_rendersExcludedInternalCountOnlyOnUserMetricCards() throws Exception {
+        given(adminDashboardService.getDashboard())
+            .willReturn(dashboard(3, 568_000, 900_000, List.of(), List.of(), List.of()));
+
+        String html = mockMvc.perform(get("/admin").with(asAdmin()))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        // 주간 재통화, 총 회원, 온보딩 완료율, 최근 7일 피드백 4개 카드에만 붙는다
+        assertThat(StringUtils.countOccurrencesOf(html, "내부 3명 제외")).isEqualTo(4);
+        int todayCallStart = html.indexOf("dashboard-kpi-label\">오늘 통화");
+        int onboardingStart = html.indexOf("dashboard-kpi-label\">온보딩 완료율");
+        assertThat(html.substring(todayCallStart, onboardingStart)).doesNotContain("내부");
+        int bonusStart = html.indexOf("dashboard-kpi-label\">이번 달 부여 보너스");
+        assertThat(html.substring(bonusStart, html.indexOf("</article>", bonusStart))).doesNotContain("내부");
+    }
+
+    @Test
+    void home_noInternalMembers_stillRendersZeroExcluded() throws Exception {
+        given(adminDashboardService.getDashboard())
+            .willReturn(dashboard(0, 568_000, 900_000, List.of(), List.of(), List.of()));
+
+        String html = mockMvc.perform(get("/admin").with(asAdmin()))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        assertThat(StringUtils.countOccurrencesOf(html, "내부 0명 제외")).isEqualTo(4);
     }
 
     @Test
@@ -217,13 +248,19 @@ class AdminHomeControllerTest {
 
     private AdminDashboardResponse dashboard(long monthUsedSeconds, long monthLimitSeconds,
         List<RecentMember> recentMembers, List<RecentFeedback> recentFeedbacks, List<RecentBonus> recentBonuses) {
+        return dashboard(0, monthUsedSeconds, monthLimitSeconds, recentMembers, recentFeedbacks, recentBonuses);
+    }
+
+    private AdminDashboardResponse dashboard(long excludedInternalMemberCount, long monthUsedSeconds,
+        long monthLimitSeconds, List<RecentMember> recentMembers, List<RecentFeedback> recentFeedbacks,
+        List<RecentBonus> recentBonuses) {
         List<CallUsageResponse> dailyUsages = new ArrayList<>();
         for (LocalDate date = LocalDate.of(2026, 10, 7); !date.isAfter(LocalDate.of(2026, 10, 20));
             date = date.plusDays(1)) {
             dailyUsages.add(new CallUsageResponse(date, date.getDayOfMonth() * 100L, 1));
         }
-        return new AdminDashboardResponse(128, 1_942, 17, 312, 15_480, 0.82, 38, 8, 12, 6_000,
-            dailyUsages, monthUsedSeconds, monthLimitSeconds, (double) monthUsedSeconds / monthLimitSeconds,
+        return new AdminDashboardResponse(128, 1_942, 17, excludedInternalMemberCount, 312, 15_480, 0.82, 38, 8, 12,
+            6_000, dailyUsages, monthUsedSeconds, monthLimitSeconds, (double) monthUsedSeconds / monthLimitSeconds,
             recentMembers, recentFeedbacks, recentBonuses);
     }
 

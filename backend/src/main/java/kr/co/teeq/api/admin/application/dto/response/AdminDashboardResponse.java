@@ -8,12 +8,15 @@ import kr.co.teeq.api.call.application.dto.response.CallUsageResponse;
 
 /**
  * 관리자 대시보드 홈 집계. "오늘"과 "이번 달"은 KST 기준이다.
+ * 사용자 지표(주간 재통화 회원·총 회원·오늘 가입·온보딩 완료율·최근 7일 피드백)는 내부 계정을 제외하고
+ * 제외한 인원은 excludedInternalMemberCount에 담는다. 통화·한도·보너스 지표는 내부 계정을 포함한 전체다.
  * 한도 소진률은 보정하지 않은 실제 비율이며, 막대 길이(퍼센트)만 화면용으로 100%에서 멈춘다.
  */
 public record AdminDashboardResponse(
     long weeklyReturningMembers,
     long totalMembers,
     long todayJoinedMembers,
+    long excludedInternalMemberCount,
     long todayCallCount,
     long todayCallSeconds,
     double onboardingCompletionRate,
