@@ -14,6 +14,7 @@ import kr.co.teeq.api.admin.application.view.AdminFeedbackListModel;
 import kr.co.teeq.api.admin.application.view.AdminTabs;
 import kr.co.teeq.api.call.application.dto.request.CallBonusGrantRequest;
 import kr.co.teeq.api.call.application.dto.request.CallHistorySearchRequest;
+import kr.co.teeq.api.call.application.dto.request.CallLimitChangeRequest;
 import kr.co.teeq.api.call.application.dto.response.CallHistoryPageResponse;
 import kr.co.teeq.api.call.application.service.CallBonusService;
 import kr.co.teeq.api.call.application.service.CallHistoryQueryService;
@@ -160,6 +161,38 @@ public class AdminMemberDetailController {
 
         callBonusService.grant(admin.adminId(), memberId, request);
         return new ModelAndView(callBonusesRedirect(memberId));
+    }
+
+    // 입력 오류는 서비스를 부르지 않고 한도 카드에 한국어 문구로 보인다(추가 시간 폼의 formErrorMessages와 분리)
+    @LogMonitoring
+    @PostMapping("/call-bonuses/daily-limit")
+    public ModelAndView changeDailyLimit(
+        @PathVariable("member-id") UUID memberId,
+        @RequestParam(required = false) Integer seconds,
+        Model model) {
+        CallLimitChangeRequest request = new CallLimitChangeRequest(seconds);
+        List<String> dailyLimitErrorMessages = validator.validate(request).stream()
+            .map(ConstraintViolation::getMessage)
+            .sorted()
+            .toList();
+        if (!dailyLimitErrorMessages.isEmpty()) {
+            addCallBonusAttributes(model, memberId);
+            model.addAttribute("dailyLimitErrorMessages", dailyLimitErrorMessages);
+            model.addAttribute("submittedDailyLimitSeconds", seconds);
+            ModelAndView modelAndView = new ModelAndView(CALL_BONUSES_VIEW, model.asMap());
+            modelAndView.setStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+            return modelAndView;
+        }
+
+        callLimitService.changeDailyLimit(memberId, request.seconds());
+        return new ModelAndView(callBonusesRedirect(memberId));
+    }
+
+    @LogMonitoring
+    @PostMapping("/call-bonuses/daily-limit/reset")
+    public String resetDailyLimit(@PathVariable("member-id") UUID memberId) {
+        callLimitService.resetDailyLimit(memberId);
+        return callBonusesRedirect(memberId);
     }
 
     @LogMonitoring
