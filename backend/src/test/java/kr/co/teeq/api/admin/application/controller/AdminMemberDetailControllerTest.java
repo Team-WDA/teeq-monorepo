@@ -11,6 +11,7 @@ import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doThrow;
@@ -21,6 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -490,6 +492,89 @@ class AdminMemberDetailControllerTest {
     }
 
     @Test
+    void changeDailyLimit_validSeconds_callsServiceAndRedirects() throws Exception {
+        mockMvc.perform(post(PATH + "/call-bonuses/daily-limit", MEMBER_ID)
+                .with(asAdmin()).with(csrf())
+                .param("seconds", "600"))
+            .andExpect(status().isFound())
+            .andExpect(header().string("Location", BONUS_PATH));
+
+        verify(callLimitService).changeDailyLimit(MEMBER_ID, 600);
+    }
+
+    @Test
+    void changeDailyLimit_zero_rendersErrorWithoutCallingService() throws Exception {
+        givenMemberWithBonuses();
+
+        mockMvc.perform(post(PATH + "/call-bonuses/daily-limit", MEMBER_ID)
+                .with(asAdmin()).with(csrf())
+                .param("seconds", "0"))
+            .andExpect(status().isUnprocessableContent())
+            .andExpect(view().name("admin/member-call-bonuses"))
+            .andExpect(model().attributeExists("dailyLimitErrorMessages"))
+            .andExpect(model().attribute("submittedDailyLimitSeconds", 0))
+            .andExpect(model().attributeDoesNotExist("formErrorMessages"))
+            .andExpect(content().string(containsString("하루 기본 한도는 1초 이상이어야 합니다.")));
+
+        verify(callLimitService, never()).changeDailyLimit(any(), anyInt());
+    }
+
+    @Test
+    void changeDailyLimit_blank_rendersRequiredMessage() throws Exception {
+        givenMemberWithBonuses();
+
+        mockMvc.perform(post(PATH + "/call-bonuses/daily-limit", MEMBER_ID)
+                .with(asAdmin()).with(csrf())
+                .param("seconds", ""))
+            .andExpect(status().isUnprocessableContent())
+            .andExpect(model().attributeDoesNotExist("formErrorMessages"))
+            .andExpect(content().string(containsString("하루 기본 한도를 입력해 주세요.")));
+
+        verify(callLimitService, never()).changeDailyLimit(any(), anyInt());
+    }
+
+    @Test
+    void changeDailyLimit_nonNumericOrBeyondIntegerRange_showsErrorScreen() throws Exception {
+        for (String invalidSeconds : List.of("abc", "99999999999")) {
+            mockMvc.perform(post(PATH + "/call-bonuses/daily-limit", MEMBER_ID)
+                    .with(asAdmin()).with(csrf())
+                    .param("seconds", invalidSeconds))
+                .andExpect(status().isBadRequest())
+                .andExpect(view().name("admin/error"));
+        }
+
+        verify(callLimitService, never()).changeDailyLimit(any(), anyInt());
+    }
+
+    @Test
+    void resetDailyLimit_callsServiceAndRedirects() throws Exception {
+        mockMvc.perform(post(PATH + "/call-bonuses/daily-limit/reset", MEMBER_ID)
+                .with(asAdmin()).with(csrf()))
+            .andExpect(status().isFound())
+            .andExpect(header().string("Location", BONUS_PATH));
+
+        verify(callLimitService).resetDailyLimit(MEMBER_ID);
+    }
+
+    @Test
+    void callBonuses_rendersLimitCardByCustomization() throws Exception {
+        givenMember();
+        given(callBonusService.getAll(MEMBER_ID)).willReturn(List.of());
+        given(callLimitService.getTodayLimit(MEMBER_ID))
+            .willReturn(new MemberTodayCallLimitResponse(180, false, 180, 0, 0, 180));
+        mockMvc.perform(get(BONUS_PATH).with(asAdmin()))
+            .andExpect(content().string(containsString("기본값 따름 (현재 180초)")))
+            .andExpect(content().string(not(containsString("기본값으로 되돌리기"))));
+
+        given(callLimitService.getTodayLimit(MEMBER_ID))
+            .willReturn(new MemberTodayCallLimitResponse(600, true, 180, 0, 0, 600));
+        mockMvc.perform(get(BONUS_PATH).with(asAdmin()))
+            .andExpect(content().string(containsString("개별 설정 600초 (기본값 180초)")))
+            .andExpect(content().string(containsString("기본값으로 되돌리기")))
+            .andExpect(content().string(containsString("action=\"" + BONUS_PATH + "/daily-limit/reset\"")));
+    }
+
+    @Test
     void cancel_redirectsToBonusTab() throws Exception {
         mockMvc.perform(post(PATH + "/call-bonuses/{callBonusId}/cancel", MEMBER_ID, ACTIVE_BONUS_ID)
                 .with(asAdmin()).with(csrf()))
@@ -538,7 +623,7 @@ class AdminMemberDetailControllerTest {
         givenMember();
         given(callBonusService.getAll(MEMBER_ID)).willReturn(List.of(activeBonus(), canceledBonus()));
         given(callLimitService.getTodayLimit(MEMBER_ID))
-            .willReturn(new MemberTodayCallLimitResponse(1_800, 600, 700, 1_700));
+            .willReturn(new MemberTodayCallLimitResponse(1_800, false, 1_800, 600, 700, 1_700));
     }
 
     private CallBonusResponse activeBonus() {

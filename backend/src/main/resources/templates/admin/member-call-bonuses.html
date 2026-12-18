@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" th:replace="~{admin/fragments/shell :: shell('회원 추가 통화 시간', ~{::main}, 'members')}" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" th:replace="~{admin/fragments/shell :: shell('회원 통화 한도', ~{::main}, 'members')}" xmlns:th="http://www.thymeleaf.org">
 <body>
 <main class="content">
   <header th:replace="~{admin/fragments/member-hub-header :: member-hub-header}"></header>
@@ -22,6 +22,8 @@
       <p class="dashboard-kpi-value" th:text="|${#numbers.formatInteger(todayLimit.remainingSeconds, 1, 'COMMA')}초|">1,800초</p>
     </article>
   </section>
+
+  <section th:replace="~{admin/fragments/call-limit-form :: call-limit-form}"></section>
 
   <section th:replace="~{admin/fragments/member-call-summary :: member-call-summary}"></section>
 
