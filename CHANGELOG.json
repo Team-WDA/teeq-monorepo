@@ -1,14 +1,36 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T18:08:22Z",
-    "currentVersion": "0.50.0",
+    "lastUpdated": "2026-12-18T09:30:03Z",
+    "currentVersion": "0.51.0",
     "projectTypes": [
       "spring",
       "flutter"
     ],
-    "totalReleases": 66
+    "totalReleases": 67
   },
   "releases": [
+    {
+      "version": "0.51.0",
+      "project_types": [
+        "spring",
+        "flutter"
+      ],
+      "date": "2026-12-18",
+      "pr_number": null,
+      "raw_summary": "## [0.51.0]\n\n### ✨ 기능\n- 관리자 회원별 하루 통화 한도 편집 카드 추가\n- 신규 회원 하루 통화 한도 기본값을 180초로 변경\n- 하루 통화 한도 계산에 회원별 한도 적용\n- 회원별 하루 통화 한도 컬럼 추가",
+      "parsed_changes": {
+        "기능": {
+          "title": "✨ 기능",
+          "items": [
+            "관리자 회원별 하루 통화 한도 편집 카드 추가",
+            "신규 회원 하루 통화 한도 기본값을 180초로 변경",
+            "하루 통화 한도 계산에 회원별 한도 적용",
+            "회원별 하루 통화 한도 컬럼 추가"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.50.0",
       "project_types": [
