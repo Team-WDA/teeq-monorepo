@@ -138,6 +138,12 @@ class FeedbackFlowController extends _$FeedbackFlowController {
     );
   }
 
+  void setRatingReason(String reason) {
+    state = state.copyWith(
+      requiredAnswers: state.requiredAnswers.withRatingReason(reason),
+    );
+  }
+
   void setRevisitIntention(RevisitIntention intention) {
     state = state.copyWith(
       requiredAnswers: state.requiredAnswers.withRevisitIntention(intention),

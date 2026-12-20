@@ -1,7 +1,8 @@
-/// 피드백 입력 글자 수 상한. BE `DetailedFeedbackRequest`의 `@Size`와 같다.
+/// 피드백 입력 글자 수 상한. BE `DetailedFeedbackRequest`와 `RequiredFeedbackRequest`의 `@Size`와 같다.
 /// BE는 UTF-16 코드 유닛 수로 세므로 클라이언트도 같은 기준으로 자른다.
 abstract final class FeedbackInputLimits {
   static const int reasonMaxLength = 100;
+  static const int ratingReasonMaxLength = 100;
   static const int freeTextMaxLength = 1000;
   static const int startReasonOtherTextMaxLength = 100;
 

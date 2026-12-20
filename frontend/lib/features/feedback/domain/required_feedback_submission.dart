@@ -10,6 +10,7 @@ part 'required_feedback_submission.freezed.dart';
 abstract class RequiredFeedbackSubmission with _$RequiredFeedbackSubmission {
   const factory RequiredFeedbackSubmission({
     required int rating,
+    String? ratingReason,
     required RevisitIntention revisitIntention,
     PreviousCallRecall? previousCallRecall,
     required List<AwkwardMoment> awkwardMoments,

@@ -8,11 +8,13 @@ import 'package:teeq/core/text/korean_particle.dart';
 import 'package:teeq/core/ui/bottom_sheet/app_bottom_sheet.dart';
 import 'package:teeq/core/ui/button/primary_filled_button.dart';
 import 'package:teeq/features/feedback/domain/awkward_moment.dart';
+import 'package:teeq/features/feedback/domain/feedback_input_limits.dart';
 import 'package:teeq/features/feedback/domain/previous_call_recall.dart';
 import 'package:teeq/features/feedback/domain/revisit_intention.dart';
 import 'package:teeq/features/feedback/presentation/feedback_flow_controller.dart';
 import 'package:teeq/features/feedback/presentation/widgets/feedback_choice_group.dart';
 import 'package:teeq/features/feedback/presentation/widgets/feedback_option_labels.dart';
+import 'package:teeq/features/feedback/presentation/widgets/feedback_reason_input_field.dart';
 import 'package:teeq/features/feedback/presentation/widgets/feedback_star_rating.dart';
 import 'package:teeq/features/feedback/presentation/widgets/required_feedback_question.dart';
 import 'package:teeq/features/feedback/presentation/widgets/required_feedback_sheet_header.dart';
@@ -115,6 +117,14 @@ class _RequiredFeedbackSheetContent extends ConsumerWidget {
                       onChanged: controller.setRating,
                     ),
                   ),
+                  if (answers.isRatingReasonEnabled)
+                    FeedbackReasonInputField(
+                      title: '아쉬웠던 점이 있다면 알려줘.',
+                      example: '예) 질문만 계속해서 대화가 이어지지 않았어.',
+                      text: answers.ratingReason,
+                      onChanged: controller.setRatingReason,
+                      maxLength: FeedbackInputLimits.ratingReasonMaxLength,
+                    ),
                   RequiredFeedbackQuestion(
                     title: numbered(
                       '${withConjunctiveParticle(characterName)} 또 통화하고 싶어?',

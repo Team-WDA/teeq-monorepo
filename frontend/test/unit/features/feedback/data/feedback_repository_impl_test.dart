@@ -152,6 +152,36 @@ void main() {
     expect(invited, isFalse);
   });
 
+  test('submitRequired_sendsRatingReasonOnlyWhenPresent', () async {
+    final (:repository, :adapter) = _setUp();
+    adapter.on(_requiredPath, [
+      ScriptedReply.json(201, {'detailedFeedbackInvited': false}),
+      ScriptedReply.json(201, {'detailedFeedbackInvited': false}),
+    ]);
+
+    await repository.submitRequired(
+      _callSessionId,
+      const RequiredFeedbackSubmission(
+        rating: 2,
+        ratingReason: '질문만 했어',
+        revisitIntention: RevisitIntention.no,
+        awkwardMoments: [AwkwardMoment.none],
+      ),
+    );
+    await repository.submitRequired(
+      _callSessionId,
+      const RequiredFeedbackSubmission(
+        rating: 2,
+        revisitIntention: RevisitIntention.no,
+        awkwardMoments: [AwkwardMoment.none],
+      ),
+    );
+
+    final requests = adapter.requestsTo(_requiredPath);
+    expect(_bodyOf(requests[0])['ratingReason'], '질문만 했어');
+    expect(_bodyOf(requests[1]).containsKey('ratingReason'), isFalse);
+  });
+
   test('submitDetailed_sendsAllFieldsAndOmitsNulls', () async {
     final (:repository, :adapter) = _setUp();
     adapter.on(_detailedPath, [ScriptedReply.json(201, null)]);

@@ -468,6 +468,23 @@ void main() {
     expect(_stateOf(setUp).detailedFeedbackInvited, isTrue);
   });
 
+  test('setRatingReason_isIncludedInSubmission', () async {
+    final setUp = _setUp(FakeFeedbackRepository(status: _status));
+    setUp.controller.start(_callSessionId);
+    await setUp.controller.loadStatus();
+    _answerRequired(setUp.controller);
+    setUp.controller
+      ..setRating(2)
+      ..setRatingReason('아쉬웠어');
+
+    await setUp.controller.submitRequired();
+
+    expect(
+      setUp.feedbackRepository.submitRequiredCalls.single.ratingReason,
+      '아쉬웠어',
+    );
+  });
+
   test('submitRequired_ignoredWhenIncomplete', () async {
     final setUp = _setUp(FakeFeedbackRepository(status: _status));
     setUp.controller.start(_callSessionId);

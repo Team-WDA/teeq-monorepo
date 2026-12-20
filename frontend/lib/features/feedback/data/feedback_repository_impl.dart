@@ -35,6 +35,8 @@ final class FeedbackRepositoryImpl implements FeedbackRepository {
       '${_callPath(callSessionId)}/required-feedback',
       data: {
         'rating': submission.rating,
+        if (submission.ratingReason != null)
+          'ratingReason': submission.ratingReason,
         'revisitIntention': submission.revisitIntention.code,
         if (submission.previousCallRecall != null)
           'previousCallRecall': submission.previousCallRecall!.code,

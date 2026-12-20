@@ -1,4 +1,5 @@
 import 'package:teeq/features/feedback/domain/awkward_moment.dart';
+import 'package:teeq/features/feedback/domain/feedback_input_limits.dart';
 import 'package:teeq/features/feedback/domain/previous_call_recall.dart';
 import 'package:teeq/features/feedback/domain/required_feedback_submission.dart';
 import 'package:teeq/features/feedback/domain/revisit_intention.dart';
@@ -10,23 +11,32 @@ final class RequiredFeedbackAnswers {
     required this.rating,
     required this.revisitIntention,
     required this.previousCallRecall,
+    required this.ratingReason,
   });
 
   const RequiredFeedbackAnswers.empty()
     : rating = null,
       revisitIntention = null,
       previousCallRecall = null,
+      ratingReason = '',
       _awkwardMoments = const {};
 
   static const int minimumRating = 1;
   static const int maximumRating = 5;
+  static const int ratingReasonMaxRating = 3;
 
   final int? rating;
   final RevisitIntention? revisitIntention;
   final PreviousCallRecall? previousCallRecall;
+
+  /// 별점이 [ratingReasonMaxRating] 이하일 때만 받는 이유. 그 외에는 항상 빈 문자열이다.
+  final String ratingReason;
   final Set<AwkwardMoment> _awkwardMoments;
 
   Set<AwkwardMoment> get awkwardMoments => Set.unmodifiable(_awkwardMoments);
+
+  bool get isRatingReasonEnabled =>
+      rating != null && rating! <= ratingReasonMaxRating;
 
   /// 같은 값을 다시 줘도 값이 유지된다. 1~5 밖이면 [ArgumentError]를 던진다.
   RequiredFeedbackAnswers withRating(int rating) {
@@ -37,7 +47,23 @@ final class RequiredFeedbackAnswers {
         '$minimumRating~$maximumRating 사이여야 합니다.',
       );
     }
-    return _copyWith(rating: rating);
+    return _copyWith(
+      rating: rating,
+      ratingReason: rating <= ratingReasonMaxRating ? ratingReason : '',
+    );
+  }
+
+  /// 별점 이유가 비활성(별점 4 이상 또는 미선택)이면 무시한다.
+  RequiredFeedbackAnswers withRatingReason(String reason) {
+    if (!isRatingReasonEnabled) {
+      return this;
+    }
+    return _copyWith(
+      ratingReason: FeedbackInputLimits.truncate(
+        reason,
+        FeedbackInputLimits.ratingReasonMaxLength,
+      ),
+    );
   }
 
   RequiredFeedbackAnswers withRevisitIntention(RevisitIntention intention) =>
@@ -78,6 +104,7 @@ final class RequiredFeedbackAnswers {
     }
     return RequiredFeedbackSubmission(
       rating: rating!,
+      ratingReason: _trimmedRatingReason,
       revisitIntention: revisitIntention!,
       previousCallRecall: previousCallRecallRequired
           ? previousCallRecall
@@ -89,8 +116,14 @@ final class RequiredFeedbackAnswers {
     );
   }
 
+  String? get _trimmedRatingReason {
+    final trimmed = ratingReason.trim();
+    return isRatingReasonEnabled && trimmed.isNotEmpty ? trimmed : null;
+  }
+
   RequiredFeedbackAnswers _copyWith({
     int? rating,
+    String? ratingReason,
     RevisitIntention? revisitIntention,
     PreviousCallRecall? previousCallRecall,
     Set<AwkwardMoment>? awkwardMoments,
@@ -99,6 +132,7 @@ final class RequiredFeedbackAnswers {
     rating: rating ?? this.rating,
     revisitIntention: revisitIntention ?? this.revisitIntention,
     previousCallRecall: previousCallRecall ?? this.previousCallRecall,
+    ratingReason: ratingReason ?? this.ratingReason,
   );
 
   @override
@@ -110,6 +144,7 @@ final class RequiredFeedbackAnswers {
         other.rating == rating &&
         other.revisitIntention == revisitIntention &&
         other.previousCallRecall == previousCallRecall &&
+        other.ratingReason == ratingReason &&
         other._awkwardMoments.length == _awkwardMoments.length &&
         other._awkwardMoments.containsAll(_awkwardMoments);
   }
@@ -119,6 +154,7 @@ final class RequiredFeedbackAnswers {
     rating,
     revisitIntention,
     previousCallRecall,
+    ratingReason,
     Object.hashAllUnordered(_awkwardMoments),
   );
 }

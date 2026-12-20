@@ -495,6 +495,29 @@ void main() {
       expect(find.textContaining('지난 대화를 기억했어?'), findsNothing);
     });
 
+    testWidgets('requiredSheet_ratingReasonShownForLowRatingOnly', (
+      tester,
+    ) async {
+      await _pumpClosing(
+        tester,
+        FakeFeedbackRepository(status: _firstCallStatus),
+      );
+      await _tapOpinionButton(tester);
+      final stars = find.descendant(
+        of: find.byType(FeedbackStarRating),
+        matching: find.byType(GestureDetector),
+      );
+      expect(find.text('아쉬웠던 점이 있다면 알려줘.'), findsNothing);
+
+      await _scrollToAndTap(tester, stars.at(2));
+      expect(find.text('아쉬웠던 점이 있다면 알려줘.'), findsOneWidget);
+      expect(find.text('예) 질문만 계속해서 대화가 이어지지 않았어.'), findsOneWidget);
+      expect(find.textContaining('2. 티티와 또 통화하고 싶어?'), findsOneWidget);
+
+      await _scrollToAndTap(tester, stars.at(3));
+      expect(find.text('아쉬웠던 점이 있다면 알려줘.'), findsNothing);
+    });
+
     testWidgets('requiredSheet_showsNineAwkwardMomentChipsNoneLast', (
       tester,
     ) async {

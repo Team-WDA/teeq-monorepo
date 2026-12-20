@@ -184,4 +184,64 @@ void main() {
       isNull,
     );
   });
+
+  test(
+    'ratingReason_clearedWhenRatingRaisedAndStaysClearedWhenLoweredAgain',
+    () {
+      final answers = const RequiredFeedbackAnswers.empty()
+          .withRating(2)
+          .withRatingReason('질문만 했어');
+      expect(answers.ratingReason, '질문만 했어');
+
+      final raised = answers.withRating(5);
+      expect(raised.ratingReason, '');
+      expect(raised.withRating(2).ratingReason, '');
+    },
+  );
+
+  test('withRatingReason_ignoredWhenRatingIsFourOrAbove', () {
+    final answers = const RequiredFeedbackAnswers.empty()
+        .withRating(5)
+        .withRatingReason('x');
+
+    expect(answers.ratingReason, '');
+    expect(answers.isRatingReasonEnabled, isFalse);
+  });
+
+  test('withRatingReason_truncatesToMaximumLength', () {
+    final answers = const RequiredFeedbackAnswers.empty()
+        .withRating(1)
+        .withRatingReason('가' * 101);
+
+    expect(answers.ratingReason.length, 100);
+  });
+
+  test('toSubmission_trimsRatingReasonAndNullsBlank', () {
+    final base = const RequiredFeedbackAnswers.empty()
+        .withRating(3)
+        .withRevisitIntention(RevisitIntention.yes)
+        .toggleAwkwardMoment(AwkwardMoment.none);
+
+    expect(
+      base
+          .withRatingReason('  아쉬워  ')
+          .toSubmission(previousCallRecallRequired: false)!
+          .ratingReason,
+      '아쉬워',
+    );
+    expect(
+      base
+          .withRatingReason('   ')
+          .toSubmission(previousCallRecallRequired: false)!
+          .ratingReason,
+      isNull,
+    );
+  });
+
+  test('equality_includesRatingReason', () {
+    final base = const RequiredFeedbackAnswers.empty().withRating(2);
+
+    expect(base.withRatingReason('a') == base.withRatingReason('b'), isFalse);
+    expect(base.withRatingReason('a') == base.withRatingReason('a'), isTrue);
+  });
 }
