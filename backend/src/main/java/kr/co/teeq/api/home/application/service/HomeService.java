@@ -2,6 +2,7 @@ package kr.co.teeq.api.home.application.service;
 
 import kr.co.teeq.api.aicharacter.application.dto.response.AiCharacterResponse;
 import kr.co.teeq.api.aicharacter.application.service.AiCharacterService;
+import kr.co.teeq.api.call.application.service.CallFeedbackTargetService;
 import kr.co.teeq.api.call.application.service.CallLimitService;
 import kr.co.teeq.api.feedback.application.service.CallFeedbackService;
 import kr.co.teeq.api.home.application.dto.response.HomeResponse;
@@ -24,6 +25,7 @@ public class HomeService {
     private final GreetingService greetingService;
     private final CallLimitService callLimitService;
     private final CallFeedbackService callFeedbackService;
+    private final CallFeedbackTargetService callFeedbackTargetService;
 
     public HomeResponse getHome(Member member) {
         // 캐릭터나 온보딩 제출이 없으면 AI_CHARACTER_NOT_FOUND가 그대로 전파된다
@@ -32,7 +34,8 @@ public class HomeService {
         GreetingResult greeting = greetingService.greet(member, character, personaId);
         return new HomeResponse(character.name(), character.characterType(), greeting.mood(),
             character.personalityTags(), greeting.message(), callLimitService.getTodayStatus(member),
-            callFeedbackService.findPendingFeedback(member).orElse(null));
+            callFeedbackService.findPendingFeedback(member).orElse(null),
+            callFeedbackTargetService.hasFeedbackableCall(member));
     }
 
 }

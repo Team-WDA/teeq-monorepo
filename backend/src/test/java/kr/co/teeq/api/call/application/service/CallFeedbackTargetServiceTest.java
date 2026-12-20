@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Limit;
@@ -173,6 +174,15 @@ class CallFeedbackTargetServiceTest {
 
         verify(callHistoryRepository).findLatestFeedbackableCall(
             memberId, CallStatus.ENDED, CallStatus.EXPIRED, Limit.of(1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void hasFeedbackableCall_리포지토리_결과를_그대로_돌려준다(boolean exists) {
+        given(callHistoryRepository.existsFeedbackableCall(memberId, CallStatus.ENDED, CallStatus.EXPIRED))
+            .willReturn(exists);
+
+        assertThat(createService().hasFeedbackableCall(member)).isEqualTo(exists);
     }
 
 }

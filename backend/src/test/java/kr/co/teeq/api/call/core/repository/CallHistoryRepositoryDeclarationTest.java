@@ -119,6 +119,18 @@ class CallHistoryRepositoryDeclarationTest {
     }
 
     @Test
+    void existsFeedbackableCall_declaresSameStatusRuleAsLatestQuery() throws NoSuchMethodException {
+        Method method = CallHistoryRepository.class.getMethod(
+            "existsFeedbackableCall", UUID.class, CallStatus.class, CallStatus.class);
+
+        assertThat(method.getAnnotation(Query.class).value())
+            .contains("c.member.id = :memberId", "c.deleted = false")
+            .contains("c.status = :expiredStatus")
+            .contains("c.status = :endedStatus and c.durationSeconds > 0");
+        assertThat(method.getReturnType()).isEqualTo(boolean.class);
+    }
+
+    @Test
     void specifications_declareExpectedConditions() {
         assertThat(Arrays.stream(CallHistorySpecifications.class.getDeclaredMethods())
             .filter(method -> !method.isSynthetic())

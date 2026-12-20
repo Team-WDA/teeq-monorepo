@@ -52,6 +52,18 @@ public interface CallHistoryRepository extends JpaRepository<CallHistory, UUID>,
     Optional<CallHistory> findLatestFeedbackableCall(@Param("memberId") UUID memberId,
         @Param("endedStatus") CallStatus endedStatus, @Param("expiredStatus") CallStatus expiredStatus, Limit limit);
 
+    // 회원에게 피드백 대상 통화(만료, 또는 통화 시간이 1초 이상인 종료)가 있는지(홈의 이전 통화 여부용).
+    // 판정 규칙은 findLatestFeedbackableCall과 같다
+    @Query("""
+        select count(c) > 0
+        from CallHistory c
+        where c.member.id = :memberId
+          and c.deleted = false
+          and (c.status = :expiredStatus or (c.status = :endedStatus and c.durationSeconds > 0))
+        """)
+    boolean existsFeedbackableCall(@Param("memberId") UUID memberId,
+        @Param("endedStatus") CallStatus endedStatus, @Param("expiredStatus") CallStatus expiredStatus);
+
     // 회원의 활성 기록 중 excludedStatuses에 없고 시작 시각이 startedAt 이하인 건수(통화 순번 계산용).
     // 0초 종료는 세지 않는다
     @Query("""

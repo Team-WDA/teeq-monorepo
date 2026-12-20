@@ -11,6 +11,7 @@ import java.util.Optional;
 import kr.co.teeq.api.aicharacter.application.dto.response.AiCharacterResponse;
 import kr.co.teeq.api.aicharacter.application.service.AiCharacterService;
 import kr.co.teeq.api.call.application.dto.response.CallLimitStatusResponse;
+import kr.co.teeq.api.call.application.service.CallFeedbackTargetService;
 import kr.co.teeq.api.call.application.service.CallLimitService;
 import kr.co.teeq.api.common.core.exception.CustomException;
 import kr.co.teeq.api.common.core.exception.ErrorCode;
@@ -48,6 +49,9 @@ class HomeServiceTest {
     private CallFeedbackService callFeedbackService;
 
     @Mock
+    private CallFeedbackTargetService callFeedbackTargetService;
+
+    @Mock
     private OnboardingPersonaService onboardingPersonaService;
 
     @Mock
@@ -65,11 +69,12 @@ class HomeServiceTest {
             .willReturn(new GreetingResult("소연아,\n오늘 어땠어?", CharacterMood.CURIOUS));
         given(callLimitService.getTodayStatus(member)).willReturn(CALL_LIMIT);
         given(callFeedbackService.findPendingFeedback(member)).willReturn(Optional.of(pendingFeedback));
+        given(callFeedbackTargetService.hasFeedbackableCall(member)).willReturn(true);
 
         HomeResponse response = homeService.getHome(member);
 
         assertThat(response).isEqualTo(new HomeResponse("티큐", CharacterType.CHARACTER_3, CharacterMood.CURIOUS,
-            List.of("다정한", "차분한", "든든한"), "소연아,\n오늘 어땠어?", CALL_LIMIT, pendingFeedback));
+            List.of("다정한", "차분한", "든든한"), "소연아,\n오늘 어땠어?", CALL_LIMIT, pendingFeedback, true));
     }
 
     @Test
@@ -80,8 +85,22 @@ class HomeServiceTest {
             .willReturn(new GreetingResult("안녕", CharacterMood.WELCOME));
         given(callLimitService.getTodayStatus(member)).willReturn(CALL_LIMIT);
         given(callFeedbackService.findPendingFeedback(member)).willReturn(Optional.empty());
+        given(callFeedbackTargetService.hasFeedbackableCall(member)).willReturn(false);
 
         assertThat(homeService.getHome(member).pendingFeedback()).isNull();
+    }
+
+    @Test
+    void 이전_통화가_없으면_hasPreviousCall은_false이다() {
+        given(aiCharacterService.get(member)).willReturn(CHARACTER);
+        given(onboardingPersonaService.getCurrentPersonaId(member)).willReturn(PERSONA_ID);
+        given(greetingService.greet(member, CHARACTER, PERSONA_ID))
+            .willReturn(new GreetingResult("안녕", CharacterMood.WELCOME));
+        given(callLimitService.getTodayStatus(member)).willReturn(CALL_LIMIT);
+        given(callFeedbackService.findPendingFeedback(member)).willReturn(Optional.empty());
+        given(callFeedbackTargetService.hasFeedbackableCall(member)).willReturn(false);
+
+        assertThat(homeService.getHome(member).hasPreviousCall()).isFalse();
     }
 
     @Test
@@ -91,7 +110,8 @@ class HomeServiceTest {
         assertThatThrownBy(() -> homeService.getHome(member))
             .isInstanceOfSatisfying(CustomException.class,
                 exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.AI_CHARACTER_NOT_FOUND));
-        verifyNoInteractions(onboardingPersonaService, greetingService, callLimitService, callFeedbackService);
+        verifyNoInteractions(onboardingPersonaService, greetingService, callLimitService, callFeedbackService,
+            callFeedbackTargetService);
     }
 
     @Test
@@ -103,7 +123,7 @@ class HomeServiceTest {
         assertThatThrownBy(() -> homeService.getHome(member))
             .isInstanceOfSatisfying(CustomException.class,
                 exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.AI_CHARACTER_NOT_FOUND));
-        verifyNoInteractions(greetingService, callLimitService, callFeedbackService);
+        verifyNoInteractions(greetingService, callLimitService, callFeedbackService, callFeedbackTargetService);
     }
 
 }

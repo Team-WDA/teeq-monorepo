@@ -115,7 +115,7 @@ public class CallHistory extends BaseEntity {
     }
 
     // 피드백 대상인지. 종료는 통화 시간이 1초 이상일 때만, 만료는 항상 대상이다.
-    // 같은 규칙이 CallHistoryRepository.findLatestFeedbackableCall 쿼리에도 있으므로 함께 고친다
+    // 같은 규칙이 CallHistoryRepository.findLatestFeedbackableCall, existsFeedbackableCall 쿼리에도 있으므로 함께 고친다
     public boolean isFeedbackable() {
         return status == CallStatus.EXPIRED || (status == CallStatus.ENDED && durationSeconds > 0);
     }
