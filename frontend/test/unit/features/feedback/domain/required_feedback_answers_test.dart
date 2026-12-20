@@ -44,6 +44,53 @@ void main() {
     expect(answers.awkwardMoments, {AwkwardMoment.repeat});
   });
 
+  test('toggleAwkwardMoment_noneClearsNewChoices', () {
+    final answers = const RequiredFeedbackAnswers.empty()
+        .toggleAwkwardMoment(AwkwardMoment.onlyQuestions)
+        .toggleAwkwardMoment(AwkwardMoment.personaMismatch)
+        .toggleAwkwardMoment(AwkwardMoment.none);
+
+    expect(answers.awkwardMoments, {AwkwardMoment.none});
+  });
+
+  test('toggleAwkwardMoment_newChoiceClearsNone', () {
+    final answers = const RequiredFeedbackAnswers.empty()
+        .toggleAwkwardMoment(AwkwardMoment.none)
+        .toggleAwkwardMoment(AwkwardMoment.tooLong);
+
+    expect(answers.awkwardMoments, {AwkwardMoment.tooLong});
+  });
+
+  test('awkwardMomentCodes_matchServerContract', () {
+    expect(AwkwardMoment.values.map((moment) => moment.code), [
+      'CUT',
+      'SLOW',
+      'CONTEXT',
+      'REPEAT',
+      'QUESTIONS',
+      'PERSONA',
+      'NAME',
+      'LONG',
+      'NONE',
+    ]);
+  });
+
+  test('toSubmission_awkwardMomentsFollowDeclarationOrder', () {
+    final submission = const RequiredFeedbackAnswers.empty()
+        .withRating(4)
+        .withRevisitIntention(RevisitIntention.yes)
+        .toggleAwkwardMoment(AwkwardMoment.tooLong)
+        .toggleAwkwardMoment(AwkwardMoment.cut)
+        .toggleAwkwardMoment(AwkwardMoment.frequentNameCalling)
+        .toSubmission(previousCallRecallRequired: false);
+
+    expect(submission!.awkwardMoments, [
+      AwkwardMoment.cut,
+      AwkwardMoment.frequentNameCalling,
+      AwkwardMoment.tooLong,
+    ]);
+  });
+
   test('toggleAwkwardMoment_secondTapRemoves', () {
     final answers = const RequiredFeedbackAnswers.empty()
         .toggleAwkwardMoment(AwkwardMoment.cut)

@@ -23,6 +23,7 @@ import 'package:teeq/features/feedback/domain/feedback_status.dart';
 import 'package:teeq/features/feedback/domain/previous_call_recall.dart';
 import 'package:teeq/features/feedback/domain/required_feedback_submission.dart';
 import 'package:teeq/features/feedback/domain/revisit_intention.dart';
+import 'package:teeq/features/feedback/presentation/widgets/feedback_option_labels.dart';
 import 'package:teeq/features/feedback/presentation/feedback_flow_controller.dart';
 import 'package:teeq/features/feedback/presentation/feedback_flow_state.dart';
 import 'package:teeq/features/feedback/presentation/feedback_status_retry_policy.dart';
@@ -492,6 +493,49 @@ void main() {
       expect(find.textContaining('2. 티티와 또 통화하고 싶어?'), findsOneWidget);
       expect(find.textContaining('3. 어색했던 순간이 있었어?'), findsOneWidget);
       expect(find.textContaining('지난 대화를 기억했어?'), findsNothing);
+    });
+
+    testWidgets('requiredSheet_showsNineAwkwardMomentChipsNoneLast', (
+      tester,
+    ) async {
+      await _pumpClosing(
+        tester,
+        FakeFeedbackRepository(status: _firstCallStatus),
+      );
+
+      await _tapOpinionButton(tester);
+
+      for (final moment in AwkwardMoment.values) {
+        expect(find.text(moment.label), findsOneWidget);
+      }
+      expect(AwkwardMoment.values, hasLength(9));
+      expect(AwkwardMoment.values.last, AwkwardMoment.none);
+      final noneTop = tester.getTopLeft(find.text('없었어'));
+      final lastNewTop = tester.getTopLeft(find.text('말이 너무 길었어'));
+      expect(
+        noneTop.dy > lastNewTop.dy ||
+            (noneTop.dy == lastNewTop.dy && noneTop.dx > lastNewTop.dx),
+        isTrue,
+      );
+    });
+
+    testWidgets('requiredSheet_newChoiceReleasesNone', (tester) async {
+      final harness = await _pumpClosing(
+        tester,
+        FakeFeedbackRepository(status: _firstCallStatus),
+      );
+      await _tapOpinionButton(tester);
+
+      await _scrollToAndTap(tester, find.text('없었어'));
+      await _scrollToAndTap(tester, find.text('질문만 계속했어'));
+
+      expect(
+        harness.container
+            .read(feedbackFlowControllerProvider)
+            .requiredAnswers
+            .awkwardMoments,
+        {AwkwardMoment.onlyQuestions},
+      );
     });
 
     testWidgets('requiredSheet_topStaysAtOffsetWithBottomSafeArea', (

@@ -37,6 +37,7 @@ import 'package:teeq/features/feedback/presentation/screens/call_closing_screen.
 import 'package:teeq/features/feedback/presentation/screens/detailed_feedback_completion_screen.dart';
 import 'package:teeq/features/feedback/presentation/screens/detailed_feedback_screen.dart';
 import 'package:teeq/features/feedback/presentation/screens/feedback_completion_screen.dart';
+import 'package:teeq/features/feedback/presentation/widgets/feedback_option_labels.dart';
 import 'package:teeq/features/home/data/home_repository_impl.dart';
 import 'package:teeq/features/home/domain/character_mood.dart';
 import 'package:teeq/features/home/domain/home_summary.dart';
@@ -597,6 +598,47 @@ void main() {
           expect(tester.takeException(), isNull);
         });
       }
+    }
+  });
+
+  group('필수 시트 어색했던 순간 칩', () {
+    // 새 선택지 문구가 칸 안에서 오버플로 없이 최대 두 줄로 들어가는지 확인한다.
+    // 가장 좁은 폭(320)에서 글자를 1.2배로 키운 경우만 세 줄을 허용한다. 칩 높이가 늘어날 뿐 글자는 잘리지 않는다.
+    const narrowestWidth = 320.0;
+    const enlargedTextScale = 1.2;
+    const newMoments = [
+      AwkwardMoment.onlyQuestions,
+      AwkwardMoment.personaMismatch,
+      AwkwardMoment.frequentNameCalling,
+      AwkwardMoment.tooLong,
+    ];
+    for (final viewport in viewportCases) {
+      testWidgets(viewport.label, (tester) async {
+        await pumpAtViewport(tester, viewport, _screens['통화 마무리(필수 시트 열림)']!());
+        await _fillWorstCaseContent(tester, '통화 마무리(필수 시트 열림)');
+
+        final isNarrowestWithEnlargedText =
+            viewport.width <= narrowestWidth &&
+            viewport.textScale >= enlargedTextScale;
+        final allowedLineCount = isNarrowestWithEnlargedText ? 3 : 2;
+        final lineHeight = tester.getSize(find.text('없었어')).height;
+        final wrappedLabels = <String>[];
+        for (final moment in newMoments) {
+          final label = find.text(moment.label);
+          await tester.ensureVisible(label);
+          await tester.pump();
+          if (tester.getSize(label).height >
+              lineHeight * allowedLineCount + 0.5) {
+            wrappedLabels.add(moment.label);
+          }
+        }
+        expect(
+          wrappedLabels,
+          isEmpty,
+          reason: '두 줄을 넘는 문구 (${viewport.label})',
+        );
+        expect(tester.takeException(), isNull);
+      });
     }
   });
 
