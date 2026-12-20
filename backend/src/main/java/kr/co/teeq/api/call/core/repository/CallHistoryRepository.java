@@ -52,9 +52,20 @@ public interface CallHistoryRepository extends JpaRepository<CallHistory, UUID>,
     Optional<CallHistory> findLatestFeedbackableCall(@Param("memberId") UUID memberId,
         @Param("endedStatus") CallStatus endedStatus, @Param("expiredStatus") CallStatus expiredStatus, Limit limit);
 
-    // 회원의 활성 기록 중 statuses에 없고 시작 시각이 startedAt 이하인 건수(통화 순번 계산용)
-    long countByMemberIdAndStatusNotInAndStartedAtLessThanEqualAndDeletedFalse(
-        UUID memberId, Collection<CallStatus> statuses, Instant startedAt);
+    // 회원의 활성 기록 중 excludedStatuses에 없고 시작 시각이 startedAt 이하인 건수(통화 순번 계산용).
+    // 0초 종료는 세지 않는다
+    @Query("""
+        select count(c)
+        from CallHistory c
+        where c.member.id = :memberId
+          and c.deleted = false
+          and c.status not in :excludedStatuses
+          and c.startedAt <= :startedAt
+          and not (c.status = :endedStatus and c.durationSeconds = 0)
+        """)
+    long countCallIndex(@Param("memberId") UUID memberId,
+        @Param("excludedStatuses") Collection<CallStatus> excludedStatuses,
+        @Param("endedStatus") CallStatus endedStatus, @Param("startedAt") Instant startedAt);
 
     // 종료 보고의 동시 중복 처리를 직렬화하기 위해 행을 잠그고 조회한다
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -153,6 +164,7 @@ public interface CallHistoryRepository extends JpaRepository<CallHistory, UUID>,
 
     // 시작 시각이 [fromInclusive, toExclusive)인 활성(deleted = false) 기록 중 실패·대기 중·취소가 아닌 통화가
     // minimumCalls회 이상인 서로 다른 비내부 회원 수(관리자 홈의 주간 재통화 회원).
+    // 0초 종료는 세지 않는다.
     // member와 call_history 둘 다 deleted 컬럼이 있어 모든 컬럼을 별칭으로 한정한다
     @Query(value = """
         select count(*)
@@ -163,6 +175,7 @@ public interface CallHistoryRepository extends JpaRepository<CallHistory, UUID>,
             where c.deleted = false
               and m.internal = false
               and c.status not in ('FAILED', 'PENDING', 'CANCELLED')
+              and not (c.status = 'ENDED' and c.duration_seconds = 0)
               and c.started_at >= :fromInclusive
               and c.started_at < :toExclusive
             group by c.member_id

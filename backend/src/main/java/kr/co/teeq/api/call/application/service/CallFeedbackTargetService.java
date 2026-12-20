@@ -49,9 +49,8 @@ public class CallFeedbackTargetService {
     }
 
     private int countCallIndex(Member member, CallHistory callHistory) {
-        long callIndex = callHistoryRepository
-            .countByMemberIdAndStatusNotInAndStartedAtLessThanEqualAndDeletedFalse(
-                member.getId(), CALL_INDEX_EXCLUDED_STATUSES, callHistory.getStartedAt());
+        long callIndex = callHistoryRepository.countCallIndex(
+            member.getId(), CALL_INDEX_EXCLUDED_STATUSES, CallStatus.ENDED, callHistory.getStartedAt());
         return Math.toIntExact(callIndex);
     }
 

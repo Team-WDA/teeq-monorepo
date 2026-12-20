@@ -105,13 +105,14 @@ class CallFeedbackTargetServiceTest {
     @EnumSource(value = CallStatus.class, names = {"ENDED", "EXPIRED"})
     void getFeedbackTarget_feedbackableStatus_returnsTargetWithCountAsIndex(CallStatus status) {
         stubFound(callHistoryOf(member, status));
-        given(callHistoryRepository.countByMemberIdAndStatusNotInAndStartedAtLessThanEqualAndDeletedFalse(
-            memberId, EXCLUDED_FROM_INDEX, STARTED_AT)).willReturn(3L);
+        given(callHistoryRepository.countCallIndex(
+            memberId, EXCLUDED_FROM_INDEX, CallStatus.ENDED, STARTED_AT)).willReturn(3L);
 
         FeedbackTargetCall target = createService().getFeedbackTarget(member, CALL_SESSION_ID);
 
         assertThat(target.callHistory().getId()).isEqualTo(callHistoryId);
         assertThat(target.callIndex()).isEqualTo(3);
+        verify(callHistoryRepository).countCallIndex(memberId, EXCLUDED_FROM_INDEX, CallStatus.ENDED, STARTED_AT);
     }
 
     @Test
@@ -126,8 +127,8 @@ class CallFeedbackTargetServiceTest {
     @Test
     void getFeedbackTarget_expiredWithZeroSeconds_returnsTarget() {
         stubFound(callHistoryOf(member, CallStatus.EXPIRED, 0));
-        given(callHistoryRepository.countByMemberIdAndStatusNotInAndStartedAtLessThanEqualAndDeletedFalse(
-            memberId, EXCLUDED_FROM_INDEX, STARTED_AT)).willReturn(2L);
+        given(callHistoryRepository.countCallIndex(
+            memberId, EXCLUDED_FROM_INDEX, CallStatus.ENDED, STARTED_AT)).willReturn(2L);
 
         assertThat(createService().getFeedbackTarget(member, CALL_SESSION_ID).callIndex()).isEqualTo(2);
     }
@@ -135,8 +136,8 @@ class CallFeedbackTargetServiceTest {
     @Test
     void getFeedbackTarget_neverUsesLockingLookup() {
         stubFound(callHistoryOf(member, CallStatus.ENDED));
-        given(callHistoryRepository.countByMemberIdAndStatusNotInAndStartedAtLessThanEqualAndDeletedFalse(
-            memberId, EXCLUDED_FROM_INDEX, STARTED_AT)).willReturn(1L);
+        given(callHistoryRepository.countCallIndex(
+            memberId, EXCLUDED_FROM_INDEX, CallStatus.ENDED, STARTED_AT)).willReturn(1L);
 
         createService().getFeedbackTarget(member, CALL_SESSION_ID);
 
@@ -155,8 +156,8 @@ class CallFeedbackTargetServiceTest {
     void findLatestFeedbackableCall_있으면_세션과_순번을_돌려준다() {
         given(callHistoryRepository.findLatestFeedbackableCall(any(), any(), any(), any()))
             .willReturn(Optional.of(callHistoryOf(member, CallStatus.ENDED)));
-        given(callHistoryRepository.countByMemberIdAndStatusNotInAndStartedAtLessThanEqualAndDeletedFalse(
-            memberId, EXCLUDED_FROM_INDEX, STARTED_AT)).willReturn(3L);
+        given(callHistoryRepository.countCallIndex(
+            memberId, EXCLUDED_FROM_INDEX, CallStatus.ENDED, STARTED_AT)).willReturn(3L);
 
         LatestFeedbackableCall latest = createService().findLatestFeedbackableCall(member).orElseThrow();
 
