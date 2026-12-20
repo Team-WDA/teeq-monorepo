@@ -28,6 +28,7 @@ import 'package:teeq/features/call/domain/call_limit_kind.dart';
 import 'package:teeq/features/call/domain/call_phase.dart';
 import 'package:teeq/features/call/domain/call_room_event.dart';
 import 'package:teeq/features/call/domain/call_room_gateway.dart';
+import 'package:teeq/features/call/domain/call_selection.dart';
 import 'package:teeq/features/call/domain/call_start_info.dart';
 import 'package:teeq/features/call/domain/call_termination.dart';
 import 'package:teeq/features/call/presentation/call_session_controller.dart';
@@ -75,6 +76,23 @@ class _GrantsOnSecondRequestPermissionGateway extends FakeAppPermissionGateway {
         ? AppPermissionStatus.granted
         : AppPermissionStatus.denied;
     return _status;
+  }
+}
+
+/// 첫 권한 상태 조회는 예외를 던지고, 그 뒤 조회는 허용으로 답하는 권한 게이트웨이.
+class _ThrowsOnFirstStatusPermissionGateway extends FakeAppPermissionGateway {
+  _ThrowsOnFirstStatusPermissionGateway()
+    : super(initialStatus: AppPermissionStatus.granted);
+
+  bool _hasThrown = false;
+
+  @override
+  Future<AppPermissionStatus> status(AppPermission permission) {
+    if (!_hasThrown) {
+      _hasThrown = true;
+      throw StateError('permission status failed');
+    }
+    return super.status(permission);
   }
 }
 
@@ -183,7 +201,14 @@ class _Harness {
   }
 
   /// 권한 허용 상태에서 받고 연결중까지 진행한다.
+  /// 안내 창에서 "바로 통화"를 골라 통화를 미리 만들고 울리는 화면까지 간다.
+  void prepareCallNow() {
+    controller.prepareCall(CallIntroChoice.callNow);
+    flush();
+  }
+
   void answer() {
+    prepareCallNow();
     controller.answer();
     flush();
   }
@@ -324,14 +349,15 @@ CallInProgress _inProgressOf(_Harness harness) =>
     harness.phase as CallInProgress;
 
 void main() {
-  test('starts ringing', () {
+  test('starts at the intro guide', () {
     _runWithHarness((harness) {
-      expect(harness.phase, isA<CallRinging>());
+      expect(harness.phase, isA<CallIntroGuide>());
     });
   });
 
   test('answer starts the call once when slide completes twice', () {
     _runWithHarness((harness) {
+      harness.prepareCallNow();
       harness.controller.answer();
       harness.controller.answer();
       harness.flush();
@@ -343,7 +369,7 @@ void main() {
   });
 
   group('answer shows permission card when permission denied', () {
-    test('거절이면 설정 이동 없이 권한 카드를 보이고 서버를 부르지 않는다', () {
+    test('거절이면 설정 이동 없이 권한 카드를 보인다(통화는 받기 전에 미리 만들어 둔 상태)', () {
       _runWithHarness(
         (harness) {
           harness.answer();
@@ -356,7 +382,7 @@ void main() {
               false,
             ),
           );
-          expect(harness.repository.startCallCount, 0);
+          expect(harness.repository.startCallCount, 1);
           expect(harness.gateway.connectCount, 0);
         },
         permissionGateway: FakeAppPermissionGateway(
@@ -378,7 +404,7 @@ void main() {
               true,
             ),
           );
-          expect(harness.repository.startCallCount, 0);
+          expect(harness.repository.startCallCount, 1);
         },
         permissionGateway: FakeAppPermissionGateway(
           requestResult: AppPermissionStatus.permanentlyDenied,
@@ -418,7 +444,7 @@ void main() {
       );
     });
 
-    test('권한 카드의 나중에 하기는 홈으로 끝난다', () {
+    test('permission later cancels the prepared call and 나중에 하기는 홈으로 끝난다', () {
       _runWithHarness(
         (harness) {
           harness.answer();
@@ -427,7 +453,8 @@ void main() {
           harness.flush();
 
           expect(harness.phase, _finishedHome);
-          expect(harness.repository.startCallCount, 0);
+          expect(harness.repository.startCallCount, 1);
+          expect(harness.repository.cancelledCallSessionIds, [_callSessionId]);
         },
         permissionGateway: FakeAppPermissionGateway(
           requestResult: AppPermissionStatus.denied,
@@ -436,13 +463,151 @@ void main() {
     });
   });
 
-  test('rejecting the ringing call goes home without server calls', () {
+  test('leaving from the intro guide goes home without any cancel call', () {
     _runWithHarness((harness) {
       harness.controller.rejectIncomingCall();
       harness.flush();
 
       expect(harness.phase, _finishedHome);
       expect(harness.repository.startCallCount, 0);
+      expect(harness.repository.cancelledCallSessionIds, isEmpty);
+    });
+  });
+
+  group('preparing the call', () {
+    test('prepareCall(callNow) creates the call once and ends in ringing', () {
+      _runWithHarness((harness) {
+        harness.prepareCallNow();
+
+        expect(harness.phase, isA<CallRinging>());
+        expect(harness.repository.startCallCount, 1);
+        expect(harness.gateway.connectCount, 0);
+      });
+    });
+
+    test('prepareCall(checkQuestions) ends in questioning', () {
+      _runWithHarness((harness) {
+        harness.controller.prepareCall(CallIntroChoice.checkQuestions);
+        harness.flush();
+
+        expect(harness.phase, isA<CallQuestioning>());
+        expect(harness.repository.startCallCount, 1);
+      });
+    });
+
+    test('prepareCall twice with a live prepared call does not call startCall '
+        'again', () {
+      _runWithHarness((harness) {
+        harness.controller.prepareCall(CallIntroChoice.callNow);
+        harness.controller.prepareCall(CallIntroChoice.callNow);
+        harness.flush();
+
+        expect(harness.phase, isA<CallRinging>());
+        expect(harness.repository.startCallCount, 1);
+      });
+    });
+
+    test('returnToIntroGuide keeps the call and a second choice reuses it', () {
+      _runWithHarness((harness) {
+        harness.controller.prepareCall(CallIntroChoice.checkQuestions);
+        harness.flush();
+
+        harness.controller.returnToIntroGuide();
+        expect(harness.phase, isA<CallIntroGuide>());
+
+        harness.controller.prepareCall(CallIntroChoice.checkQuestions);
+        harness.flush();
+
+        expect(harness.phase, isA<CallQuestioning>());
+        expect(harness.repository.startCallCount, 1);
+        expect(harness.repository.cancelledCallSessionIds, isEmpty);
+      });
+    });
+
+    test('completeQuestions stores the selection and rings', () {
+      _runWithHarness((harness) {
+        harness.controller.prepareCall(CallIntroChoice.checkQuestions);
+        harness.flush();
+
+        harness.controller.completeQuestions(CallSelection.none);
+
+        expect(harness.phase, isA<CallRinging>());
+      });
+    });
+
+    test('creation failure with a daily limit shows the limit screen', () {
+      _runWithHarness(
+        (harness) {
+          harness.prepareCallNow();
+
+          expect(
+            harness.phase,
+            _limitReached(CallLimitKind.perDay, callStarted: false),
+          );
+        },
+        repository: FakeCallRepository(
+          startError: _apiError(ErrorCode.callLimitInsufficient),
+        ),
+      );
+    });
+
+    test(
+      'creation failure with connection failure shows the failed notice',
+      () {
+        _runWithHarness(
+          (harness) {
+            harness.prepareCallNow();
+
+            expect(
+              harness.phase,
+              _notice(
+                CallConnectionNoticeKind.connectionFailed,
+                callStarted: false,
+              ),
+            );
+          },
+          repository: FakeCallRepository(
+            startError: _apiError(ErrorCode.callAlreadyInProgress),
+          ),
+        );
+      },
+    );
+
+    test('answer reuses the prepared call', () {
+      _runWithHarness((harness) {
+        harness.answer();
+
+        expect(harness.repository.startCallCount, 1);
+        expect(harness.gateway.connectCount, 1);
+        expect(harness.phase, isA<CallConnecting>());
+      });
+    });
+
+    test('leaving from questioning cancels the prepared call once', () {
+      _runWithHarness((harness) {
+        harness.controller.prepareCall(CallIntroChoice.checkQuestions);
+        harness.flush();
+
+        harness.controller.rejectIncomingCall();
+        harness.controller.rejectIncomingCall();
+        harness.flush();
+
+        expect(harness.phase, _finishedHome);
+        expect(harness.repository.cancelledCallSessionIds, [_callSessionId]);
+      });
+    });
+
+    test('leaving from ringing cancels the prepared call', () {
+      _runWithHarness((harness) {
+        harness.prepareCallNow();
+
+        harness.controller.rejectIncomingCall();
+        harness.flush();
+
+        expect(harness.phase, _finishedHome);
+        expect(harness.repository.cancelledCallSessionIds, [_callSessionId]);
+        expect(harness.repository.startCallCount, 1);
+      });
     });
   });
 
@@ -482,12 +647,12 @@ void main() {
       );
     });
 
-    test('그 외 에러는 중앙 처리기에 넘기고 울리는 화면으로 돌아간다', () {
+    test('그 외 에러는 중앙 처리기에 넘기고 안내 창으로 돌아간다', () {
       final error = _apiError(ErrorCode.unknown);
       _runWithHarness((harness) {
         harness.answer();
 
-        expect(harness.phase, isA<CallRinging>());
+        expect(harness.phase, isA<CallIntroGuide>());
         expect(harness.errorHandler.handledErrors, [error]);
         expect(harness.gateway.connectCount, 0);
       }, repository: FakeCallRepository(startError: error));
@@ -648,26 +813,6 @@ void main() {
   });
 
   group('controls while connecting', () {
-    test('passes the muted choice to the room connection', () {
-      final repository = FakeCallRepository(startInfo: _startInfo);
-      _runWithHarness((harness) {
-        final startGate = Completer<void>();
-        repository.startGate = startGate;
-        harness.answer();
-        expect(harness.phase, isA<CallStarting>());
-
-        harness.controller.toggleMute();
-        harness.flush();
-        expect(harness.gateway.microphoneMutedCalls, isEmpty);
-
-        startGate.complete();
-        harness.flush();
-
-        expect(harness.gateway.connectMutedArguments.last, isTrue);
-        expect(harness.gateway.microphoneMutedCalls, isEmpty);
-      }, repository: repository);
-    });
-
     test('reapplies a choice made while the room was connecting', () {
       final gateway = FakeCallRoomGateway();
       _runWithHarness((harness) {
@@ -1183,28 +1328,25 @@ void main() {
   });
 
   group('ending before the agent joins needs no confirmation', () {
-    test('시작 요청 중에 끝내면 늦게 온 시작 결과를 버리고 홈으로 끝난다', () {
-      final startGate = Completer<void>();
-      _runWithHarness(
-        (harness) {
-          harness.answer();
-          expect(harness.phase, isA<CallStarting>());
+    test('통화를 미리 만드는 요청 중에 나가면 늦게 온 세션을 취소하고 홈으로 끝난다', () {
+      _runWithHarness((harness) {
+        final startGate = Completer<void>();
+        harness.repository.startGate = startGate;
+        harness.controller.prepareCall(CallIntroChoice.callNow);
+        harness.flush();
+        expect(harness.phase, isA<CallPreparing>());
 
-          harness.controller.confirmEnd();
-          harness.flush();
-          expect(harness.phase, _finishedHome);
-          expect(harness.gateway.disposeCount, 1);
+        harness.controller.rejectIncomingCall();
+        harness.flush();
+        expect(harness.phase, _finishedHome);
+        expect(harness.gateway.disposeCount, 1);
 
-          startGate.complete();
-          harness.flush();
-          expect(harness.phase, _finishedHome);
-          expect(harness.gateway.connectCount, 0);
-        },
-        repository: FakeCallRepository(
-          startInfo: _startInfo,
-          startGate: startGate,
-        ),
-      );
+        startGate.complete();
+        harness.flush();
+        expect(harness.phase, _finishedHome);
+        expect(harness.repository.cancelledCallSessionIds, [_callSessionId]);
+        expect(harness.gateway.connectCount, 0);
+      });
     });
 
     test('연결중의 종료 요청은 확인 카드 없이 홈으로 끝난다', () {
@@ -1397,7 +1539,7 @@ void main() {
 
         harness.controller.restartAfterLimitReached();
         harness.flush();
-        expect(harness.phase, isA<CallRinging>());
+        expect(harness.phase, isA<CallIntroGuide>());
         expect(harness.gateway.disposeCount, 0);
         expect(harness.async.pendingTimers, isEmpty);
         expect(harness.keepAlive.stopCount, 1);
@@ -1442,7 +1584,7 @@ void main() {
       });
     });
 
-    test('시작 거절로 뜬 한도 화면에서도 다시 울리는 화면으로 돌아간다', () {
+    test('시작 거절로 뜬 한도 화면에서도 다시 안내 창으로 돌아간다', () {
       _runWithHarness(
         (harness) {
           harness.answer();
@@ -1453,7 +1595,7 @@ void main() {
 
           harness.controller.restartAfterLimitReached();
           harness.flush();
-          expect(harness.phase, isA<CallRinging>());
+          expect(harness.phase, isA<CallIntroGuide>());
 
           harness.answer();
           expect(harness.repository.startCallCount, 2);
@@ -1467,7 +1609,7 @@ void main() {
     test('한도 화면이 아니면 아무것도 하지 않는다', () {
       _runWithHarness((harness) {
         harness.controller.restartAfterLimitReached();
-        expect(harness.phase, isA<CallRinging>());
+        expect(harness.phase, isA<CallIntroGuide>());
 
         harness.answer();
         harness.controller.restartAfterLimitReached();
@@ -1515,6 +1657,7 @@ void main() {
     test('starts ringtone and ringing vibration when the ringing screen '
         'opens', () {
       _runWithHarness((harness) {
+        harness.prepareCallNow();
         expect(harness.soundPlayer.calls, ['ringtone']);
         expect(harness.vibrator.calls, ['start']);
       });
@@ -1535,6 +1678,7 @@ void main() {
     test('skips ringtone but keeps vibration when the ringer is silent', () {
       _runWithHarness(
         (harness) {
+          harness.prepareCallNow();
           expect(harness.soundPlayer.calls, isNot(contains('ringtone')));
           expect(harness.vibrator.calls, ['start']);
         },
@@ -1548,6 +1692,7 @@ void main() {
       late Completer<void> ringerSilentGate;
       _runWithHarness(
         (harness) {
+          harness.prepareCallNow();
           harness.disposeContainer();
           ringerSilentGate.complete();
           harness.flush();
@@ -1561,23 +1706,38 @@ void main() {
     });
 
     test('restarts ringtone once when ringing is re-entered', () {
-      _runWithHarness(
-        (harness) {
-          harness.answer();
-          expect(harness.phase, isA<CallRinging>());
+      _runWithHarness((harness) {
+        harness.prepareCallNow();
+        harness.answer();
+        expect(harness.phase, isA<CallRinging>());
 
-          final calls = harness.soundPlayer.calls;
-          expect(countOf(calls, 'ringtone'), 2);
-          final firstRingtone = calls.indexOf('ringtone');
-          final stopAfterFirst = calls.indexOf('stop:fade=false');
-          expect(stopAfterFirst, greaterThan(firstRingtone));
-          expect(stopAfterFirst, lessThan(calls.lastIndexOf('ringtone')));
-          expect(harness.vibrator.calls, ['start', 'stop', 'start']);
-        },
-        repository: FakeCallRepository(
-          startError: _apiError(ErrorCode.unknown),
-        ),
-      );
+        final calls = harness.soundPlayer.calls;
+        expect(countOf(calls, 'ringtone'), 2);
+        final firstRingtone = calls.indexOf('ringtone');
+        final stopAfterFirst = calls.indexOf('stop:fade=false');
+        expect(stopAfterFirst, greaterThan(firstRingtone));
+        expect(stopAfterFirst, lessThan(calls.lastIndexOf('ringtone')));
+        expect(harness.vibrator.calls, ['start', 'stop', 'start']);
+      }, permissionGateway: _ThrowsOnFirstStatusPermissionGateway());
+    });
+
+    test('no ringtone or vibration before ringing, then both start', () {
+      _runWithHarness((harness) {
+        expect(harness.soundPlayer.calls, isEmpty);
+        expect(harness.vibrator.calls, isEmpty);
+
+        harness.controller.prepareCall(CallIntroChoice.checkQuestions);
+        harness.flush();
+        expect(harness.phase, isA<CallQuestioning>());
+        expect(harness.soundPlayer.calls, isEmpty);
+        expect(harness.vibrator.calls, isEmpty);
+
+        harness.controller.completeQuestions(CallSelection.none);
+        harness.flush();
+        expect(harness.phase, isA<CallRinging>());
+        expect(harness.soundPlayer.calls, ['ringtone']);
+        expect(harness.vibrator.calls, ['start']);
+      });
     });
 
     test('plays connecting tone from answer until the agent joins with '
@@ -1747,6 +1907,7 @@ void main() {
     test('pauses the ringtone when the app is paused and restarts it on '
         'resume', () {
       _runWithHarness((harness) {
+        harness.prepareCallNow();
         harness.controller.handleAppPaused();
         harness.flush();
         expect(harness.soundPlayer.calls, ['ringtone', 'stop:fade=false']);
@@ -1765,6 +1926,7 @@ void main() {
 
     test('does not restart the ringtone on resume when it was not paused', () {
       _runWithHarness((harness) {
+        harness.prepareCallNow();
         harness.controller.handleAppResumed();
         harness.flush();
 
@@ -1874,10 +2036,11 @@ void main() {
       _runWithHarness((harness) {
         final startGate = Completer<void>();
         repository.startGate = startGate;
-        harness.answer();
-        expect(harness.phase, isA<CallStarting>());
+        harness.controller.prepareCall(CallIntroChoice.callNow);
+        harness.flush();
+        expect(harness.phase, isA<CallPreparing>());
 
-        harness.controller.requestEnd();
+        harness.controller.rejectIncomingCall();
         harness.flush();
         expect(harness.phase, _finishedHome);
         expect(repository.cancelledCallSessionIds, isEmpty);

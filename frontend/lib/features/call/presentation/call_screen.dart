@@ -73,7 +73,10 @@ class _CallScreenState extends ConsumerState<CallScreen>
   void _handleBack() {
     final controller = _controller;
     switch (ref.read(callSessionControllerProvider)) {
-      case CallRinging() ||
+      case CallIntroGuide() ||
+          CallPreparing() ||
+          CallQuestioning() ||
+          CallRinging() ||
           CallRequestingPermission() ||
           CallPermissionRequired():
         controller.rejectIncomingCall();

@@ -30,6 +30,7 @@ import 'package:teeq/features/call/domain/call_room_event.dart';
 import 'package:teeq/features/call/domain/call_start_info.dart';
 import 'package:teeq/features/call/domain/call_termination.dart';
 import 'package:teeq/features/call/presentation/call_screen.dart';
+import 'package:teeq/features/call/presentation/call_session_controller.dart';
 import 'package:teeq/features/call/presentation/call_timing_provider.dart';
 import 'package:teeq/features/call/presentation/widgets/call_back_arrow_button.dart';
 import 'package:teeq/features/call/presentation/widgets/call_controls_bar.dart';
@@ -96,9 +97,11 @@ class _CallScreenHarness {
     required this.gateway,
     required this.errorHandler,
     required this.router,
+    required this.container,
   });
 
   final WidgetTester tester;
+  final ProviderContainer container;
   final GoRouter router;
   final FakeCallRoomGateway gateway;
   final _RecordingErrorHandler errorHandler;
@@ -130,6 +133,17 @@ class _CallScreenHarness {
           tester.getSize(slider).height / 2,
         );
     await tester.dragFrom(handleCenter, const Offset(500, 0));
+    await tester.pump();
+    await tester.pump();
+  }
+
+  /// 안내 창에서 "바로 통화"를 골라 통화를 미리 만들고 울리는 화면까지 간다.
+  Future<void> prepareCallNow() async {
+    unawaited(
+      container
+          .read(callSessionControllerProvider.notifier)
+          .prepareCall(CallIntroChoice.callNow),
+    );
     await tester.pump();
     await tester.pump();
   }
@@ -215,6 +229,7 @@ Future<_CallScreenHarness> _pumpCallScreen(
     gateway: roomGateway,
     errorHandler: errorHandler,
     router: router,
+    container: container,
   );
   await pumpAtViewport(
     tester,
@@ -227,6 +242,7 @@ Future<_CallScreenHarness> _pumpCallScreen(
   // 홈에서 통화 화면을 여는 실제 흐름처럼 push한다.
   router.push(AppRoutes.call);
   await tester.pumpAndSettle();
+  await harness.prepareCallNow();
   return harness;
 }
 
@@ -401,7 +417,7 @@ void main() {
         ),
       ),
     );
-    await harness.slideToAnswer();
+    // 통화 생성은 안내 창 선택(미리 만들기) 단계에서 일어나므로 밀지 않아도 한도 화면이 뜬다.
 
     expect(find.text('오늘 통화 시간이 다 됐어'), findsOneWidget);
     expect(find.text('홈으로 돌아가기'), findsOneWidget);
@@ -540,6 +556,8 @@ void main() {
       expect(repository.startCallCount, 1);
 
       await harness.tapText('다시 통화하기');
+      // 한도 화면에서 돌아오면 안내 창이므로, 통화를 다시 미리 만들어 울리는 화면으로 간다.
+      await harness.prepareCallNow();
 
       expect(find.text(_slideLabel), findsOneWidget);
       expect(find.text('TeeQ'), findsOneWidget);
@@ -583,7 +601,8 @@ void main() {
 
     expect(find.text(_slideLabel), findsOneWidget);
     expect(harness.errorHandler.handledErrors, hasLength(1));
-    expect(repository.startCallCount, 0);
+    // 통화는 받기 전에 미리 만들어 두었으므로 받기 실패와 상관없이 한 번 만들어져 있다.
+    expect(repository.startCallCount, 1);
 
     // 손잡이가 끝에 남아 있으면 처음 자리에서 시작한 끌기가 손잡이에 닿지 않는다.
     await harness.slideToAnswer();
