@@ -231,14 +231,18 @@ TextField _textFieldAt(WidgetTester tester, int index) =>
 
 void main() {
   group('detailed feedback screen', () {
-    testWidgets('detailedScreen_showsHeaderAndEightQuestions', (tester) async {
+    testWidgets('detailedScreen_showsHeaderAndNineQuestions', (tester) async {
       await _pumpDetailed(tester, _invitedRepository());
 
       expect(find.text('티티와의 대화,\n조금 더 알려줄래?'), findsOneWidget);
       expect(find.text('기억나는 부분만 편하게 알려줘!'), findsOneWidget);
       expect(find.textContaining('1. 티티와 말 주고받는'), findsOneWidget);
-      expect(find.textContaining('3. 티티가 우리 대화를'), findsOneWidget);
-      expect(find.textContaining('8. 오늘 통화를 시작한 이유'), findsOneWidget);
+      expect(find.text('2. 내가 설정한 티티의 말투가 잘 느껴졌어?'), findsOneWidget);
+      expect(find.text('3. 내가 설정한 티티의 성격과 대화 태도가 잘 느껴졌어?'), findsOneWidget);
+      expect(find.text('예) 편하게 말해 달라고 한 대로 말투가 유지됐어.'), findsOneWidget);
+      expect(find.text('예) 다정하고 활발한 느낌이 대화 내내 유지됐어.'), findsOneWidget);
+      expect(find.textContaining('4. 티티가 우리 대화를'), findsOneWidget);
+      expect(find.textContaining('9. 오늘 통화를 시작한 이유'), findsOneWidget);
       expect(find.text('티티가 궁금해서'), findsOneWidget);
     });
 
@@ -248,8 +252,8 @@ void main() {
       await _pumpDetailed(tester, _invitedRepository());
 
       final helperByTitle = {
-        '5. 가장 좋았거나 아쉬웠던 순간이 있었어?': '선택',
-        '8. 오늘 통화를 시작한 이유는 뭐야?': '해당하는 이유를 모두 골라줘.',
+        '6. 가장 좋았거나 아쉬웠던 순간이 있었어?': '선택',
+        '9. 오늘 통화를 시작한 이유는 뭐야?': '해당하는 이유를 모두 골라줘.',
       };
       for (final entry in helperByTitle.entries) {
         final title = find.text(entry.key);
@@ -322,10 +326,10 @@ void main() {
       _controller(harness).setDetailedScore(DetailedFeedbackQuestion.memory, 4);
       await tester.pump();
       expect(
-        _chipsOfSection(tester, 2).every((chip) => chip.isEnabled),
+        _chipsOfSection(tester, 3).every((chip) => chip.isEnabled),
         isTrue,
       );
-      expect(_textFieldAt(tester, 2).enabled, isTrue);
+      expect(_textFieldAt(tester, 3).enabled, isTrue);
 
       await _scrollToAndTap(tester, find.text(_memoryRowText));
 
@@ -334,17 +338,17 @@ void main() {
         _flowState(harness).detailedAnswers.scores,
         isNot(contains(DetailedFeedbackQuestion.memory)),
       );
-      expect(_chipsOfSection(tester, 2).any((chip) => chip.isEnabled), isFalse);
-      expect(_textFieldAt(tester, 2).enabled, isFalse);
+      expect(_chipsOfSection(tester, 3).any((chip) => chip.isEnabled), isFalse);
+      expect(_textFieldAt(tester, 3).enabled, isFalse);
 
       await _scrollToAndTap(tester, find.text(_memoryRowText));
 
       expect(_flowState(harness).detailedAnswers.memoryNotApplicable, isFalse);
       expect(
-        _chipsOfSection(tester, 2).every((chip) => chip.isEnabled),
+        _chipsOfSection(tester, 3).every((chip) => chip.isEnabled),
         isTrue,
       );
-      expect(_textFieldAt(tester, 2).enabled, isTrue);
+      expect(_textFieldAt(tester, 3).enabled, isTrue);
       // 풀면 기억 점수를 다시 골라야 보낼 수 있다.
       expect(_flowState(harness).detailedAnswers.isComplete, isFalse);
     });
@@ -353,7 +357,7 @@ void main() {
       tester,
     ) async {
       final harness = await _pumpDetailed(tester, _invitedRepository());
-      const otherInputIndex = 7;
+      const otherInputIndex = 8;
       expect(_textFieldAt(tester, otherInputIndex).enabled, isFalse);
 
       await _scrollToAndTap(tester, find.text('기타'));
@@ -531,7 +535,7 @@ void main() {
       _controller(harness).setMemoryNotApplicable(true);
       await tester.pump();
       await _scrollToAndTap(tester, find.text('기타'));
-      await tester.ensureVisible(find.textContaining('8. 오늘 통화를 시작한 이유는 뭐야?'));
+      await tester.ensureVisible(find.textContaining('9. 오늘 통화를 시작한 이유는 뭐야?'));
       await tester.pump();
 
       expect(tester.takeException(), isNull);

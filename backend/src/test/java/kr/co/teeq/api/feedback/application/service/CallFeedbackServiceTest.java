@@ -86,12 +86,18 @@ class CallFeedbackServiceTest {
     }
 
     private static RequiredFeedbackRequest required(PreviousCallRecall recall, AwkwardMoment... moments) {
-        return new RequiredFeedbackRequest(4, RevisitIntention.YES, recall, Arrays.asList(moments));
+        return new RequiredFeedbackRequest(4, RevisitIntention.YES, recall, Arrays.asList(moments), null);
+    }
+
+    private static RequiredFeedbackRequest requiredWithReason(int rating, String ratingReason) {
+        return new RequiredFeedbackRequest(rating, RevisitIntention.YES, null, List.of(AwkwardMoment.CUT),
+            ratingReason);
     }
 
     private static DetailedFeedbackRequest detailed(Integer memoryScore, String memoryReason,
         Boolean memoryNotApplicable, String freeText, List<StartReason> startReasons, String otherText) {
-        return new DetailedFeedbackRequest(4, "  ", 5, null, memoryScore, memoryReason, memoryNotApplicable,
+        return new DetailedFeedbackRequest(4, "  ", 4, " 반말 유지 ", 2, "  ", memoryScore, memoryReason,
+            memoryNotApplicable,
             3, null, 2, null, 1, null, freeText, startReasons, otherText);
     }
 
@@ -184,6 +190,75 @@ class CallFeedbackServiceTest {
 
         assertErrorCode(() -> callFeedbackService.submitRequired(member, CALL_SESSION_ID,
             required(null, AwkwardMoment.NONE, AwkwardMoment.CUT)), ErrorCode.INVALID_FEEDBACK_ANSWER);
+    }
+
+    @Test
+    void submitRequired_noneCombinedWithNewChoice_isRejected() {
+        givenCallIndex(1);
+
+        assertErrorCode(() -> callFeedbackService.submitRequired(member, CALL_SESSION_ID,
+            required(null, AwkwardMoment.NONE, AwkwardMoment.QUESTIONS)), ErrorCode.INVALID_FEEDBACK_ANSWER);
+    }
+
+    @Test
+    void submitRequired_newChoices_areSavedAsRows() {
+        givenCallIndex(1);
+        willAnswer(returnsFirstArg()).given(requiredFeedbackRepository).saveAndFlush(any(RequiredFeedback.class));
+
+        callFeedbackService.submitRequired(member, CALL_SESSION_ID,
+            required(null, AwkwardMoment.QUESTIONS, AwkwardMoment.LONG));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<RequiredFeedbackAwkwardMoment>> childCaptor = ArgumentCaptor.forClass(List.class);
+        verify(requiredFeedbackAwkwardMomentRepository).saveAll(childCaptor.capture());
+        assertThat(childCaptor.getValue())
+            .extracting(RequiredFeedbackAwkwardMoment::getAwkwardMoment)
+            .containsExactly(AwkwardMoment.QUESTIONS, AwkwardMoment.LONG);
+    }
+
+    @Test
+    void submitRequired_lowRatingWithReason_savesStrippedReason() {
+        givenCallIndex(1);
+        willAnswer(returnsFirstArg()).given(requiredFeedbackRepository).saveAndFlush(any(RequiredFeedback.class));
+
+        callFeedbackService.submitRequired(member, CALL_SESSION_ID, requiredWithReason(3, "  질문만 해서 지루했어 "));
+
+        ArgumentCaptor<RequiredFeedback> parentCaptor = ArgumentCaptor.forClass(RequiredFeedback.class);
+        verify(requiredFeedbackRepository).saveAndFlush(parentCaptor.capture());
+        assertThat(parentCaptor.getValue().getRatingReason()).isEqualTo("질문만 해서 지루했어");
+    }
+
+    @Test
+    void submitRequired_highRatingWithReason_isRejectedWithoutSaving() {
+        givenCallIndex(1);
+
+        assertErrorCode(() -> callFeedbackService.submitRequired(member, CALL_SESSION_ID,
+            requiredWithReason(4, "좋았어")), ErrorCode.INVALID_FEEDBACK_ANSWER);
+        verify(requiredFeedbackRepository, never()).saveAndFlush(any(RequiredFeedback.class));
+    }
+
+    @Test
+    void submitRequired_highRatingWithBlankReason_isSavedAsNull() {
+        givenCallIndex(1);
+        willAnswer(returnsFirstArg()).given(requiredFeedbackRepository).saveAndFlush(any(RequiredFeedback.class));
+
+        callFeedbackService.submitRequired(member, CALL_SESSION_ID, requiredWithReason(5, "   "));
+
+        ArgumentCaptor<RequiredFeedback> parentCaptor = ArgumentCaptor.forClass(RequiredFeedback.class);
+        verify(requiredFeedbackRepository).saveAndFlush(parentCaptor.capture());
+        assertThat(parentCaptor.getValue().getRatingReason()).isNull();
+    }
+
+    @Test
+    void submitRequired_lowRatingWithoutReason_isAccepted() {
+        givenCallIndex(1);
+        willAnswer(returnsFirstArg()).given(requiredFeedbackRepository).saveAndFlush(any(RequiredFeedback.class));
+
+        callFeedbackService.submitRequired(member, CALL_SESSION_ID, requiredWithReason(1, null));
+
+        ArgumentCaptor<RequiredFeedback> parentCaptor = ArgumentCaptor.forClass(RequiredFeedback.class);
+        verify(requiredFeedbackRepository).saveAndFlush(parentCaptor.capture());
+        assertThat(parentCaptor.getValue().getRatingReason()).isNull();
     }
 
     @Test
@@ -329,6 +404,24 @@ class CallFeedbackServiceTest {
         given(requiredFeedbackRepository.existsByCallHistoryIdAndDeletedFalse(CALL_HISTORY_ID)).willReturn(true);
     }
 
+    @Test
+    void submitDetailed_savesToneAndAttitudeWithBlankReasonAsNull() {
+        givenInvitedCallWithRequiredFeedback();
+        willAnswer(returnsFirstArg()).given(detailedFeedbackRepository).saveAndFlush(any(DetailedFeedback.class));
+
+        callFeedbackService.submitDetailed(member, CALL_SESSION_ID, validDetailed());
+
+        ArgumentCaptor<DetailedFeedback> captor = ArgumentCaptor.forClass(DetailedFeedback.class);
+        verify(detailedFeedbackRepository).saveAndFlush(captor.capture());
+        DetailedFeedback saved = captor.getValue();
+        assertThat(saved.getToneFitScore()).isEqualTo(4);
+        assertThat(saved.getToneFitReason()).isEqualTo("반말 유지");
+        assertThat(saved.getAttitudeFitScore()).isEqualTo(2);
+        assertThat(saved.getAttitudeFitReason()).isNull();
+        assertThat(saved.getPersonaFitScore()).isNull();
+        assertThat(saved.getPersonaFitReason()).isNull();
+    }
+
     // ---- submitDetailed: 기억 면제 규칙 ----
 
     @Test
@@ -412,8 +505,8 @@ class CallFeedbackServiceTest {
 
         // 위치 인자 순서가 바뀌면 단언이 깨지도록 필드마다 서로 다른 값을 쓴다
         callFeedbackService.submitDetailed(member, CALL_SESSION_ID, new DetailedFeedbackRequest(
-            1, " 타이밍 이유 ", 2, " 페르소나 이유 ", 3, " 기억했어요 ", false,
-            4, " 공감 이유 ", 5, " 편안함 이유 ", 1, " 저장 이유 ", " 자유 의견 ",
+            1, " 타이밍 이유 ", 2, " 말투 이유 ", 3, " 태도 이유 ", 4, " 기억했어요 ", false,
+            5, " 공감 이유 ", 4, " 편안함 이유 ", 1, " 저장 이유 ", " 자유 의견 ",
             List.of(StartReason.OTHER, StartReason.NEED_TO_TALK), " 심심해서 "));
 
         ArgumentCaptor<DetailedFeedback> parentCaptor = ArgumentCaptor.forClass(DetailedFeedback.class);
@@ -426,14 +519,18 @@ class CallFeedbackServiceTest {
         assertThat(parent.getCallHistory()).isSameAs(callHistory);
         assertThat(parent.getTimingScore()).isEqualTo(1);
         assertThat(parent.getTimingReason()).isEqualTo("타이밍 이유");
-        assertThat(parent.getPersonaFitScore()).isEqualTo(2);
-        assertThat(parent.getPersonaFitReason()).isEqualTo("페르소나 이유");
-        assertThat(parent.getMemoryScore()).isEqualTo(3);
+        assertThat(parent.getToneFitScore()).isEqualTo(2);
+        assertThat(parent.getToneFitReason()).isEqualTo("말투 이유");
+        assertThat(parent.getAttitudeFitScore()).isEqualTo(3);
+        assertThat(parent.getAttitudeFitReason()).isEqualTo("태도 이유");
+        assertThat(parent.getPersonaFitScore()).isNull();
+        assertThat(parent.getPersonaFitReason()).isNull();
+        assertThat(parent.getMemoryScore()).isEqualTo(4);
         assertThat(parent.getMemoryReason()).isEqualTo("기억했어요");
         assertThat(parent.isMemoryNotApplicable()).isFalse();
-        assertThat(parent.getEmpathyTrustScore()).isEqualTo(4);
+        assertThat(parent.getEmpathyTrustScore()).isEqualTo(5);
         assertThat(parent.getEmpathyTrustReason()).isEqualTo("공감 이유");
-        assertThat(parent.getPersonalComfortScore()).isEqualTo(5);
+        assertThat(parent.getPersonalComfortScore()).isEqualTo(4);
         assertThat(parent.getPersonalComfortReason()).isEqualTo("편안함 이유");
         assertThat(parent.getStorageComfortScore()).isEqualTo(1);
         assertThat(parent.getStorageComfortReason()).isEqualTo("저장 이유");

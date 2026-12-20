@@ -22,7 +22,7 @@ import 'package:teeq/features/feedback/presentation/widgets/required_feedback_qu
 import 'package:teeq/features/feedback/presentation/widgets/scaled_question_section.dart';
 import 'package:teeq/features/feedback/presentation/widgets/start_reason_checklist.dart';
 
-/// 상세 피드백 8문항 화면. `<`와 시스템 뒤로 가기는 확인창 없이 응답을 버리고 홈으로 나간다.
+/// 상세 피드백 9문항 화면. `<`와 시스템 뒤로 가기는 확인창 없이 응답을 버리고 홈으로 나간다.
 class DetailedFeedbackScreen extends ConsumerWidget {
   const DetailedFeedbackScreen({super.key, required this.callSessionId});
 
@@ -133,15 +133,21 @@ class DetailedFeedbackScreen extends ConsumerWidget {
         reasonExample: '예) 끼어들지 않고 잘 들어줘서 편했어.',
       ),
       scaled(
-        question: DetailedFeedbackQuestion.personaFit,
-        title: '2. 내가 설정한 $characterName의 성격과 말투가 잘 느껴졌어?',
+        question: DetailedFeedbackQuestion.toneFit,
+        title: '2. 내가 설정한 $characterName의 말투가 잘 느껴졌어?',
+        anchorLabels: _agreementAnchorLabels,
+        reasonExample: '예) 편하게 말해 달라고 한 대로 말투가 유지됐어.',
+      ),
+      scaled(
+        question: DetailedFeedbackQuestion.attitudeFit,
+        title: '3. 내가 설정한 $characterName의 성격과 대화 태도가 잘 느껴졌어?',
         anchorLabels: _agreementAnchorLabels,
         reasonExample: '예) 다정하고 활발한 느낌이 대화 내내 유지됐어.',
       ),
       scaled(
         question: DetailedFeedbackQuestion.memory,
         title:
-            '3. ${withSubjectParticle(characterName)} '
+            '4. ${withSubjectParticle(characterName)} '
             '우리 대화를 잘 기억하고 이어갔어?',
         anchorLabels: _agreementAnchorLabels,
         reasonExample: '예) 지난번에 했던 고민을 먼저 물어봐서 좋았어.',
@@ -152,12 +158,12 @@ class DetailedFeedbackScreen extends ConsumerWidget {
       ),
       scaled(
         question: DetailedFeedbackQuestion.empathyTrust,
-        title: '4. $characterName의 대답은 공감되고 믿음이 갔어?',
+        title: '5. $characterName의 대답은 공감되고 믿음이 갔어?',
         anchorLabels: _agreementAnchorLabels,
         reasonExample: '예) 현실적인 조언이라 도움이 됐어.',
       ),
       RequiredFeedbackQuestion(
-        title: '5. 가장 좋았거나 아쉬웠던 순간이 있었어?',
+        title: '6. 가장 좋았거나 아쉬웠던 순간이 있었어?',
         helperText: '선택',
         child: FeedbackReasonInputField(
           title: '기억나는 순간이나 더 바라는 점을 자유롭게 알려줘.',
@@ -168,18 +174,18 @@ class DetailedFeedbackScreen extends ConsumerWidget {
       ),
       scaled(
         question: DetailedFeedbackQuestion.personalComfort,
-        title: '6. $characterName에게 개인적인 이야기를 해도 괜찮겠다고 느꼈어?',
+        title: '7. $characterName에게 개인적인 이야기를 해도 괜찮겠다고 느꼈어?',
         anchorLabels: _agreementAnchorLabels,
         reasonExample: '그렇게 느낀 이유를 편하게 알려줘.',
       ),
       scaled(
         question: DetailedFeedbackQuestion.storageComfort,
-        title: '7. 대화가 기억·저장되는 게 불안하지 않았어?',
+        title: '8. 대화가 기억·저장되는 게 불안하지 않았어?',
         anchorLabels: const ['매우 불안했어', '보통이야', '전혀 불안하지 않았어'],
         reasonExample: '기억·저장과 관련해 어떤 점이 편하거나 불안했어?',
       ),
       RequiredFeedbackQuestion(
-        title: '8. 오늘 통화를 시작한 이유는 뭐야?',
+        title: '9. 오늘 통화를 시작한 이유는 뭐야?',
         helperText: '해당하는 이유를 모두 골라줘.',
         child: StartReasonChecklist(
           characterName: characterName,

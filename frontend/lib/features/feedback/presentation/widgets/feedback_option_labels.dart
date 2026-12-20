@@ -29,6 +29,10 @@ extension AwkwardMomentLabel on AwkwardMoment {
     AwkwardMoment.slow => '답이 늦었어',
     AwkwardMoment.context => '맥락이 안 맞았어',
     AwkwardMoment.repeat => '같은 말을 반복했어',
+    AwkwardMoment.onlyQuestions => '질문만 계속했어',
+    AwkwardMoment.personaMismatch => '성격이 달랐어',
+    AwkwardMoment.frequentNameCalling => '이름을 자주 불렀어',
+    AwkwardMoment.tooLong => '말이 너무 길었어',
     AwkwardMoment.none => '없었어',
   };
 }

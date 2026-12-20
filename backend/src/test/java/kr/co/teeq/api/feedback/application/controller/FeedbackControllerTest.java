@@ -71,7 +71,7 @@ class FeedbackControllerTest {
     private static final String VALID_REQUIRED_BODY = """
         {"rating": 4, "revisitIntention": "YES", "previousCallRecall": "REMEMBERED", "awkwardMoments": ["CUT"]}""";
     private static final String VALID_DETAILED_BODY = """
-        {"timingScore": 4, "personaFitScore": 5, "memoryScore": 3, "memoryNotApplicable": false,
+        {"timingScore": 4, "toneFitScore": 5, "attitudeFitScore": 4, "memoryScore": 3, "memoryNotApplicable": false,
          "empathyTrustScore": 4, "personalComfortScore": 3, "storageComfortScore": 2,
          "startReasons": ["NEED_TO_TALK"]}""";
 
@@ -160,11 +160,24 @@ class FeedbackControllerTest {
     }
 
     @Test
+    void submitDetailedFeedback_legacyPersonaFitOnlyBody_returns400InvalidRequest() throws Exception {
+        mockMvc.perform(post(BASE_PATH + "/detailed-feedback").header(HttpHeaders.AUTHORIZATION, bearer())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"timingScore": 4, "personaFitScore": 5, "memoryScore": 3, "memoryNotApplicable": false,
+                     "empathyTrustScore": 4, "personalComfortScore": 3, "storageComfortScore": 2,
+                     "startReasons": ["NEED_TO_TALK"]}"""))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"));
+        verifyNoInteractions(callFeedbackService);
+    }
+
+    @Test
     void submitDetailedFeedback_missingMemoryNotApplicable_returns400InvalidRequest() throws Exception {
         mockMvc.perform(post(BASE_PATH + "/detailed-feedback").header(HttpHeaders.AUTHORIZATION, bearer())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"timingScore": 4, "personaFitScore": 5, "memoryScore": 3,
+                    {"timingScore": 4, "toneFitScore": 5, "attitudeFitScore": 4, "memoryScore": 3,
                      "empathyTrustScore": 4, "personalComfortScore": 3, "storageComfortScore": 2,
                      "startReasons": ["NEED_TO_TALK"]}"""))
             .andExpect(status().isBadRequest())
@@ -177,7 +190,7 @@ class FeedbackControllerTest {
         mockMvc.perform(post(BASE_PATH + "/detailed-feedback").header(HttpHeaders.AUTHORIZATION, bearer())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"timingScore": 4, "personaFitScore": 5, "memoryScore": 3, "memoryNotApplicable": false,
+                    {"timingScore": 4, "toneFitScore": 5, "attitudeFitScore": 4, "memoryScore": 3, "memoryNotApplicable": false,
                      "empathyTrustScore": 4, "personalComfortScore": 3, "storageComfortScore": 2,
                      "startReasons": ["BECAUSE"]}"""))
             .andExpect(status().isBadRequest())

@@ -66,14 +66,14 @@ class FeedbackMemberDeletionHandlerTest {
     }
 
     private DetailedFeedback detailedFeedback(CallHistory callHistory) {
-        return DetailedFeedback.of(callHistory, 5, null, 5, null, null, null, true, 5, null, 5, null, 5, null,
+        return DetailedFeedback.of(callHistory, 5, null, 5, null, 5, null, null, null, true, 5, null, 5, null, 5, null,
             null, null);
     }
 
     @Test
     void handle_softDeletesFeedbacksAndTheirChildren() {
         CallHistory callHistory = callHistory();
-        RequiredFeedback requiredFeedback = RequiredFeedback.of(callHistory, 4, RevisitIntention.YES, null);
+        RequiredFeedback requiredFeedback = RequiredFeedback.of(callHistory, 4, RevisitIntention.YES, null, null);
         RequiredFeedbackAwkwardMoment firstMoment =
             RequiredFeedbackAwkwardMoment.of(requiredFeedback, AwkwardMoment.CUT);
         RequiredFeedbackAwkwardMoment secondMoment =

@@ -20,15 +20,25 @@ public record DetailedFeedbackRequest(
     @Schema(description = "대화 타이밍 사유(선택, 100자 이내)", nullable = true)
     String timingReason,
 
-    @NotNull(message = "페르소나 적합도 점수를 입력해 주세요.")
+    @NotNull(message = "말투 점수를 입력해 주세요.")
     @Min(value = 1, message = "점수는 1~5 사이여야 합니다.")
     @Max(value = 5, message = "점수는 1~5 사이여야 합니다.")
-    @Schema(description = "페르소나 적합도 점수(1~5)", example = "5")
-    Integer personaFitScore,
+    @Schema(description = "말투 적합도 점수(1~5)", example = "5")
+    Integer toneFitScore,
 
     @Size(max = 100, message = "사유는 100자 이내로 입력해 주세요.")
-    @Schema(description = "페르소나 적합도 사유(선택, 100자 이내)", nullable = true)
-    String personaFitReason,
+    @Schema(description = "말투 적합도 사유(선택, 100자 이내)", nullable = true)
+    String toneFitReason,
+
+    @NotNull(message = "태도 점수를 입력해 주세요.")
+    @Min(value = 1, message = "점수는 1~5 사이여야 합니다.")
+    @Max(value = 5, message = "점수는 1~5 사이여야 합니다.")
+    @Schema(description = "태도 적합도 점수(1~5)", example = "4")
+    Integer attitudeFitScore,
+
+    @Size(max = 100, message = "사유는 100자 이내로 입력해 주세요.")
+    @Schema(description = "태도 적합도 사유(선택, 100자 이내)", nullable = true)
+    String attitudeFitReason,
 
     @Min(value = 1, message = "점수는 1~5 사이여야 합니다.")
     @Max(value = 5, message = "점수는 1~5 사이여야 합니다.")

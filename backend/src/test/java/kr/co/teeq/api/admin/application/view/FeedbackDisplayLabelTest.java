@@ -46,4 +46,12 @@ class FeedbackDisplayLabelTest {
         assertThat(FeedbackDisplayLabel.previousCallRecall(PreviousCallRecall.NO)).isEqualTo("기억하지 못함");
     }
 
+    @Test
+    void awkwardMoment_newChoicesMatchAgreedWording() {
+        assertThat(FeedbackDisplayLabel.awkwardMoment(AwkwardMoment.QUESTIONS)).isEqualTo("질문만 계속함");
+        assertThat(FeedbackDisplayLabel.awkwardMoment(AwkwardMoment.PERSONA)).isEqualTo("고른 성격과 달랐음");
+        assertThat(FeedbackDisplayLabel.awkwardMoment(AwkwardMoment.NAME)).isEqualTo("이름을 너무 자주 부름");
+        assertThat(FeedbackDisplayLabel.awkwardMoment(AwkwardMoment.LONG)).isEqualTo("말이 너무 긺");
+    }
+
 }

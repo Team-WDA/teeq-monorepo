@@ -31,11 +31,21 @@ public class DetailedFeedback extends BaseEntity {
     @Column(length = 100)
     private String timingReason;
 
-    @Column(nullable = false)
-    private int personaFitScore;
+    // 말투/태도 분리 이전에 저장된 과거 행에만 값이 있다
+    private Integer personaFitScore;
 
     @Column(length = 100)
     private String personaFitReason;
+
+    private Integer toneFitScore;
+
+    @Column(length = 100)
+    private String toneFitReason;
+
+    private Integer attitudeFitScore;
+
+    @Column(length = 100)
+    private String attitudeFitReason;
 
     private Integer memoryScore;
 
@@ -71,7 +81,8 @@ public class DetailedFeedback extends BaseEntity {
 
     private DetailedFeedback(CallHistory callHistory,
         int timingScore, String timingReason,
-        int personaFitScore, String personaFitReason,
+        int toneFitScore, String toneFitReason,
+        int attitudeFitScore, String attitudeFitReason,
         Integer memoryScore, String memoryReason, boolean memoryNotApplicable,
         int empathyTrustScore, String empathyTrustReason,
         int personalComfortScore, String personalComfortReason,
@@ -80,8 +91,10 @@ public class DetailedFeedback extends BaseEntity {
         this.callHistory = callHistory;
         this.timingScore = timingScore;
         this.timingReason = timingReason;
-        this.personaFitScore = personaFitScore;
-        this.personaFitReason = personaFitReason;
+        this.toneFitScore = toneFitScore;
+        this.toneFitReason = toneFitReason;
+        this.attitudeFitScore = attitudeFitScore;
+        this.attitudeFitReason = attitudeFitReason;
         this.memoryScore = memoryScore;
         this.memoryReason = memoryReason;
         this.memoryNotApplicable = memoryNotApplicable;
@@ -97,7 +110,8 @@ public class DetailedFeedback extends BaseEntity {
 
     public static DetailedFeedback of(CallHistory callHistory,
         int timingScore, String timingReason,
-        int personaFitScore, String personaFitReason,
+        int toneFitScore, String toneFitReason,
+        int attitudeFitScore, String attitudeFitReason,
         Integer memoryScore, String memoryReason, boolean memoryNotApplicable,
         int empathyTrustScore, String empathyTrustReason,
         int personalComfortScore, String personalComfortReason,
@@ -105,7 +119,8 @@ public class DetailedFeedback extends BaseEntity {
         String freeText, String startReasonOtherText) {
         return new DetailedFeedback(callHistory,
             timingScore, timingReason,
-            personaFitScore, personaFitReason,
+            toneFitScore, toneFitReason,
+            attitudeFitScore, attitudeFitReason,
             memoryScore, memoryReason, memoryNotApplicable,
             empathyTrustScore, empathyTrustReason,
             personalComfortScore, personalComfortReason,

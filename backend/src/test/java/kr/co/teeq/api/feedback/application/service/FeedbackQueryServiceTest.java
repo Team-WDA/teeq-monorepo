@@ -104,13 +104,14 @@ class FeedbackQueryServiceTest {
     }
 
     private static RequiredFeedback required(CallHistory callHistory, int rating) {
-        return RequiredFeedback.of(callHistory, rating, RevisitIntention.YES, null);
+        return RequiredFeedback.of(callHistory, rating, RevisitIntention.YES, null, null);
     }
 
     private static DetailedFeedback detailed(CallHistory callHistory, boolean memoryNotApplicable) {
         return DetailedFeedback.of(callHistory,
             4, "타이밍 좋았어",
-            5, null,
+            4, "반말 유지",
+            2, null,
             memoryNotApplicable ? null : 3, memoryNotApplicable ? null : "조금 잊었어", memoryNotApplicable,
             4, "공감됐어",
             2, null,
@@ -282,7 +283,7 @@ class FeedbackQueryServiceTest {
     @Test
     void getByCallSessionId_withRequiredOnly_hasNullDetailed() {
         RequiredFeedback requiredFeedback = RequiredFeedback.of(callHistory(FIRST_CALL_ID, FIRST_SESSION_ID), 4,
-            RevisitIntention.NEUTRAL, PreviousCallRecall.UNSURE);
+            RevisitIntention.NEUTRAL, PreviousCallRecall.UNSURE, "질문만 해서 지루했어");
         given(requiredFeedbackRepository.findByCallHistoryCallSessionIdAndDeletedFalse(FIRST_SESSION_ID))
             .willReturn(Optional.of(requiredFeedback));
         // 저장 순서와 상관없이 선택지 선언 순서로 보인다
@@ -296,7 +297,7 @@ class FeedbackQueryServiceTest {
         CallFeedbackResponse response = feedbackQueryService.getByCallSessionId(FIRST_SESSION_ID).orElseThrow();
 
         assertThat(response.required()).isEqualTo(new CallFeedbackResponse.RequiredPart(4, RevisitIntention.NEUTRAL,
-            PreviousCallRecall.UNSURE, List.of(AwkwardMoment.CUT, AwkwardMoment.REPEAT)));
+            PreviousCallRecall.UNSURE, List.of(AwkwardMoment.CUT, AwkwardMoment.REPEAT), "질문만 해서 지루했어"));
         assertThat(response.detailed()).isNull();
         verifyNoInteractions(detailedFeedbackStartReasonRepository);
     }
@@ -322,8 +323,37 @@ class FeedbackQueryServiceTest {
         assertThat(response.required().previousCallRecall()).isNull();
         assertThat(response.required().awkwardMoments()).isEmpty();
         assertThat(response.detailed()).isEqualTo(new CallFeedbackResponse.DetailedPart(
-            4, "타이밍 좋았어", 5, null, null, null, true, 4, "공감됐어", 2, null, 1, "불안했어",
+            4, "타이밍 좋았어", null, null, 4, "반말 유지", 2, null, null, null, true, 4, "공감됐어", 2, null, 1, "불안했어",
             "자유 서술", List.of(StartReason.NEED_TO_TALK, StartReason.OTHER), "산책하다가"));
+    }
+
+    @Test
+    void getByCallSessionId_legacyDetailedRow_mapsPersonaAndNullToneAttitude() {
+        CallHistory callHistory = callHistory(FIRST_CALL_ID, FIRST_SESSION_ID);
+        RequiredFeedback requiredFeedback = required(callHistory, 5);
+        DetailedFeedback legacy = detailed(callHistory, true);
+        ReflectionTestUtils.setField(legacy, "personaFitScore", 5);
+        ReflectionTestUtils.setField(legacy, "toneFitScore", null);
+        ReflectionTestUtils.setField(legacy, "toneFitReason", null);
+        ReflectionTestUtils.setField(legacy, "attitudeFitScore", null);
+        ReflectionTestUtils.setField(legacy, "attitudeFitReason", null);
+        given(requiredFeedbackRepository.findByCallHistoryCallSessionIdAndDeletedFalse(FIRST_SESSION_ID))
+            .willReturn(Optional.of(requiredFeedback));
+        given(requiredFeedbackAwkwardMomentRepository.findByRequiredFeedbackInAndDeletedFalse(
+            List.of(requiredFeedback))).willReturn(List.of());
+        given(detailedFeedbackRepository.findByCallHistoryCallSessionIdAndDeletedFalse(FIRST_SESSION_ID))
+            .willReturn(Optional.of(legacy));
+        given(detailedFeedbackStartReasonRepository.findByDetailedFeedbackInAndDeletedFalse(List.of(legacy)))
+            .willReturn(List.of());
+
+        CallFeedbackResponse.DetailedPart part = feedbackQueryService.getByCallSessionId(FIRST_SESSION_ID)
+            .orElseThrow().detailed();
+
+        assertThat(part.personaFitScore()).isEqualTo(5);
+        assertThat(part.toneFitScore()).isNull();
+        assertThat(part.toneFitReason()).isNull();
+        assertThat(part.attitudeFitScore()).isNull();
+        assertThat(part.attitudeFitReason()).isNull();
     }
 
     @Test

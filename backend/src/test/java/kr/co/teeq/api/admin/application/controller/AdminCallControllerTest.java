@@ -542,7 +542,7 @@ class AdminCallControllerTest {
             .willReturn(new AdminCallDetailResponse(endedCall(), ConversationState.EMPTY, null));
         given(feedbackQueryService.getByCallSessionId(SESSION_ID)).willReturn(Optional.of(new CallFeedbackResponse(
             new CallFeedbackResponse.RequiredPart(3, RevisitIntention.NEUTRAL, null,
-                List.of(AwkwardMoment.CUT, AwkwardMoment.SLOW)),
+                List.of(AwkwardMoment.CUT, AwkwardMoment.SLOW), null),
             null)));
 
         mockMvc.perform(get(PATH + "/{id}", SESSION_ID).with(asAdmin()))
@@ -564,7 +564,7 @@ class AdminCallControllerTest {
         given(adminCallDetailService.getDetail(SESSION_ID))
             .willReturn(new AdminCallDetailResponse(endedCall(), ConversationState.EMPTY, null));
         given(feedbackQueryService.getByCallSessionId(SESSION_ID)).willReturn(Optional.of(new CallFeedbackResponse(
-            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, PreviousCallRecall.REMEMBERED, List.of()),
+            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, PreviousCallRecall.REMEMBERED, List.of(), null),
             detailedPart(null, null, true))));
 
         mockMvc.perform(get(PATH + "/{id}", SESSION_ID).with(asAdmin()))
@@ -573,7 +573,9 @@ class AdminCallControllerTest {
             .andExpect(content().string(containsString("기억함")))
             .andExpect(content().string(containsString("상세 피드백")))
             .andExpect(content().string(stringContainsInOrder("대화 타이밍", "4점", "타이밍이 좋았어")))
-            .andExpect(content().string(containsString("성격·말투")))
+            .andExpect(content().string(containsString("<td>말투</td>")))
+            .andExpect(content().string(containsString("<td>태도</td>")))
+            .andExpect(content().string(not(containsString("<td>성격·말투</td>"))))
             .andExpect(content().string(containsString("공감·신뢰")))
             .andExpect(content().string(containsString("개인적인 이야기")))
             .andExpect(content().string(containsString("기억·저장 안심")))
@@ -588,7 +590,7 @@ class AdminCallControllerTest {
         given(adminCallDetailService.getDetail(SESSION_ID))
             .willReturn(new AdminCallDetailResponse(endedCall(), ConversationState.EMPTY, null));
         given(feedbackQueryService.getByCallSessionId(SESSION_ID)).willReturn(Optional.of(new CallFeedbackResponse(
-            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, null, List.of()),
+            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, null, List.of(), null),
             detailedPart(2, "지난 이야기를 잊었어", false))));
 
         mockMvc.perform(get(PATH + "/{id}", SESSION_ID).with(asAdmin()))
@@ -597,11 +599,66 @@ class AdminCallControllerTest {
     }
 
     @Test
+    void callDetail_withRatingReason_showsRatingReasonRow() throws Exception {
+        given(adminCallDetailService.getDetail(SESSION_ID))
+            .willReturn(new AdminCallDetailResponse(endedCall(), ConversationState.EMPTY, null));
+        given(feedbackQueryService.getByCallSessionId(SESSION_ID)).willReturn(Optional.of(new CallFeedbackResponse(
+            new CallFeedbackResponse.RequiredPart(2, RevisitIntention.NO, null, List.of(), "질문만 했어"), null)));
+
+        mockMvc.perform(get(PATH + "/{id}", SESSION_ID).with(asAdmin()))
+            .andExpect(status().isOk())
+            .andExpect(content().string(stringContainsInOrder("별점 이유", "질문만 했어")));
+    }
+
+    @Test
+    void callDetail_withoutRatingReason_hidesRatingReasonRow() throws Exception {
+        given(adminCallDetailService.getDetail(SESSION_ID))
+            .willReturn(new AdminCallDetailResponse(endedCall(), ConversationState.EMPTY, null));
+        given(feedbackQueryService.getByCallSessionId(SESSION_ID)).willReturn(Optional.of(new CallFeedbackResponse(
+            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, null, List.of(), null), null)));
+
+        mockMvc.perform(get(PATH + "/{id}", SESSION_ID).with(asAdmin()))
+            .andExpect(status().isOk())
+            .andExpect(content().string(not(containsString("별점 이유"))));
+    }
+
+    @Test
+    void callDetail_withToneAndAttitude_showsToneAndAttitudeRowsWithoutPersonaRow() throws Exception {
+        given(adminCallDetailService.getDetail(SESSION_ID))
+            .willReturn(new AdminCallDetailResponse(endedCall(), ConversationState.EMPTY, null));
+        given(feedbackQueryService.getByCallSessionId(SESSION_ID)).willReturn(Optional.of(new CallFeedbackResponse(
+            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, null, List.of(), null),
+            detailedPart(null, 4, 2, null, null, true))));
+
+        mockMvc.perform(get(PATH + "/{id}", SESSION_ID).with(asAdmin()))
+            .andExpect(status().isOk())
+            .andExpect(content().string(stringContainsInOrder("<td>말투</td>", "4점", "<td>태도</td>", "2점")))
+            .andExpect(content().string(not(containsString("<td>성격·말투</td>"))))
+            .andExpect(content().string(not(containsString("null점"))));
+    }
+
+    @Test
+    void callDetail_withLegacyPersona_showsPersonaRowWithoutToneAndAttitudeRows() throws Exception {
+        given(adminCallDetailService.getDetail(SESSION_ID))
+            .willReturn(new AdminCallDetailResponse(endedCall(), ConversationState.EMPTY, null));
+        given(feedbackQueryService.getByCallSessionId(SESSION_ID)).willReturn(Optional.of(new CallFeedbackResponse(
+            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, null, List.of(), null),
+            detailedPart(5, null, null, null, null, true))));
+
+        mockMvc.perform(get(PATH + "/{id}", SESSION_ID).with(asAdmin()))
+            .andExpect(status().isOk())
+            .andExpect(content().string(stringContainsInOrder("<td>성격·말투</td>", "5점")))
+            .andExpect(content().string(not(containsString("<td>말투</td>"))))
+            .andExpect(content().string(not(containsString("<td>태도</td>"))))
+            .andExpect(content().string(not(containsString("null점"))));
+    }
+
+    @Test
     void callDetail_freeText_isEscapedAndKeepsLineBreaks() throws Exception {
         given(adminCallDetailService.getDetail(SESSION_ID))
             .willReturn(new AdminCallDetailResponse(endedCall(), ConversationState.EMPTY, null));
         given(feedbackQueryService.getByCallSessionId(SESSION_ID)).willReturn(Optional.of(new CallFeedbackResponse(
-            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, null, List.of()),
+            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, null, List.of(), null),
             detailedPart(null, null, true))));
 
         mockMvc.perform(get(PATH + "/{id}", SESSION_ID).with(asAdmin()))
@@ -624,7 +681,13 @@ class AdminCallControllerTest {
 
     private CallFeedbackResponse.DetailedPart detailedPart(Integer memoryScore, String memoryReason,
         boolean memoryNotApplicable) {
-        return new CallFeedbackResponse.DetailedPart(4, "타이밍이 좋았어", 5, null, memoryScore, memoryReason,
+        return detailedPart(null, 5, 4, memoryScore, memoryReason, memoryNotApplicable);
+    }
+
+    private CallFeedbackResponse.DetailedPart detailedPart(Integer personaFitScore, Integer toneFitScore,
+        Integer attitudeFitScore, Integer memoryScore, String memoryReason, boolean memoryNotApplicable) {
+        return new CallFeedbackResponse.DetailedPart(4, "타이밍이 좋았어", personaFitScore, null, toneFitScore, null,
+            attitudeFitScore, null, memoryScore, memoryReason,
             memoryNotApplicable, 4, null, 3, null, 2, "조금 불안했어", "<b>좋았어</b>\n다음에도",
             List.of(StartReason.NEED_TO_TALK, StartReason.OTHER), "산책하다가");
     }

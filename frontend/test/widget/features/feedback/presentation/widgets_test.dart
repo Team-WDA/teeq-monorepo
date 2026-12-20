@@ -14,6 +14,7 @@ import 'package:teeq/features/feedback/domain/revisit_intention.dart';
 import 'package:teeq/features/feedback/domain/start_reason.dart';
 import 'package:teeq/features/feedback/presentation/widgets/feedback_choice_chip.dart';
 import 'package:teeq/features/feedback/presentation/widgets/feedback_choice_group.dart';
+import 'package:teeq/features/feedback/presentation/widgets/feedback_option_labels.dart';
 import 'package:teeq/features/feedback/presentation/widgets/feedback_reason_input_field.dart';
 import 'package:teeq/features/feedback/presentation/widgets/feedback_response_summary_card.dart';
 import 'package:teeq/features/feedback/presentation/widgets/feedback_star_rating.dart';
@@ -558,6 +559,36 @@ void main() {
 
       expect(find.text('말이 끊겼어'), findsOneWidget);
       expect(find.text('답이 늦었어'), findsOneWidget);
+    });
+
+    testWidgets('summaryCard_listsEightAwkwardMomentsWithoutOverflow', (
+      tester,
+    ) async {
+      await pumpAtViewport(
+        tester,
+        _narrowViewport,
+        _wrap(
+          card(
+            moments: {
+              for (final moment in AwkwardMoment.values)
+                if (moment != AwkwardMoment.none) moment,
+            },
+          ),
+        ),
+      );
+
+      expect(find.text('질문만 계속했어'), findsOneWidget);
+      expect(find.text('성격이 달랐어'), findsOneWidget);
+      expect(find.text('이름을 자주 불렀어'), findsOneWidget);
+      expect(find.text('말이 너무 길었어'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('awkwardMomentLabels_newChoices', (tester) async {
+      expect(AwkwardMoment.onlyQuestions.label, '질문만 계속했어');
+      expect(AwkwardMoment.personaMismatch.label, '성격이 달랐어');
+      expect(AwkwardMoment.frequentNameCalling.label, '이름을 자주 불렀어');
+      expect(AwkwardMoment.tooLong.label, '말이 너무 길었어');
     });
 
     testWidgets('summaryCard_showsRatingStars', (tester) async {

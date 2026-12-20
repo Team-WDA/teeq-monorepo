@@ -24,13 +24,26 @@ class FeedbackRequestValidationTest {
     }
 
     private static RequiredFeedbackRequest required(Integer rating, List<AwkwardMoment> moments) {
-        return new RequiredFeedbackRequest(rating, RevisitIntention.YES, null, moments);
+        return new RequiredFeedbackRequest(rating, RevisitIntention.YES, null, moments, null);
+    }
+
+    private static RequiredFeedbackRequest requiredWithReason(String ratingReason) {
+        return new RequiredFeedbackRequest(3, RevisitIntention.YES, null, List.of(AwkwardMoment.CUT), ratingReason);
     }
 
     private static DetailedFeedbackRequest detailed(Integer timingScore, String timingReason, Integer memoryScore,
         Boolean memoryNotApplicable, String freeText, List<StartReason> startReasons, String otherText) {
-        return new DetailedFeedbackRequest(timingScore, timingReason, 5, null, memoryScore, null,
-            memoryNotApplicable, 3, null, 2, null, 1, null, freeText, startReasons, otherText);
+        return detailedWithToneAndAttitude(timingScore, timingReason, 5, null, 4, null, memoryScore,
+            memoryNotApplicable, freeText, startReasons, otherText);
+    }
+
+    private static DetailedFeedbackRequest detailedWithToneAndAttitude(Integer timingScore, String timingReason,
+        Integer toneFitScore, String toneFitReason, Integer attitudeFitScore, String attitudeFitReason,
+        Integer memoryScore, Boolean memoryNotApplicable, String freeText, List<StartReason> startReasons,
+        String otherText) {
+        return new DetailedFeedbackRequest(timingScore, timingReason, toneFitScore, toneFitReason,
+            attitudeFitScore, attitudeFitReason, memoryScore, null, memoryNotApplicable, 3, null, 2, null, 1, null,
+            freeText, startReasons, otherText);
     }
 
     private static DetailedFeedbackRequest validDetailed() {
@@ -44,10 +57,37 @@ class FeedbackRequestValidationTest {
     }
 
     @Test
+    void toneAndAttitudeScoreRules_areEnforced() {
+        List<StartReason> reasons = List.of(StartReason.NEED_TO_TALK);
+        assertThat(violatedProperties(detailedWithToneAndAttitude(4, null, null, null, 4, null, 3, false, null,
+            reasons, null))).containsExactly("toneFitScore");
+        assertThat(violatedProperties(detailedWithToneAndAttitude(4, null, 4, null, 6, null, 3, false, null,
+            reasons, null))).containsExactly("attitudeFitScore");
+        assertThat(violatedProperties(detailedWithToneAndAttitude(4, null, 4, null, null, null, 3, false, null,
+            reasons, null))).containsExactly("attitudeFitScore");
+        assertThat(violatedProperties(detailedWithToneAndAttitude(4, null, 4, "가".repeat(101), 4, "가".repeat(101),
+            3, false, null, reasons, null))).containsExactlyInAnyOrder("toneFitReason", "attitudeFitReason");
+    }
+
+    @Test
+    void toneScoreMissing_hasKoreanMessage() {
+        var violations = VALIDATOR.validate(detailedWithToneAndAttitude(4, null, null, null, 4, null, 3, false,
+            null, List.of(StartReason.NEED_TO_TALK), null));
+        assertThat(violations).extracting(violation -> violation.getMessage())
+            .containsExactly("말투 점수를 입력해 주세요.");
+    }
+
+    @Test
     void ratingOutOfRangeOrNull_isRejected() {
         assertThat(violatedProperties(required(0, List.of(AwkwardMoment.CUT)))).containsExactly("rating");
         assertThat(violatedProperties(required(6, List.of(AwkwardMoment.CUT)))).containsExactly("rating");
         assertThat(violatedProperties(required(null, List.of(AwkwardMoment.CUT)))).containsExactly("rating");
+    }
+
+    @Test
+    void ratingReasonOver100Characters_isRejected() {
+        assertThat(violatedProperties(requiredWithReason("가".repeat(100)))).isEmpty();
+        assertThat(violatedProperties(requiredWithReason("가".repeat(101)))).containsExactly("ratingReason");
     }
 
     @Test

@@ -4,6 +4,10 @@ enum AwkwardMoment {
   slow('SLOW'),
   context('CONTEXT'),
   repeat('REPEAT'),
+  onlyQuestions('QUESTIONS'),
+  personaMismatch('PERSONA'),
+  frequentNameCalling('NAME'),
+  tooLong('LONG'),
   none('NONE');
 
   const AwkwardMoment(this.code);

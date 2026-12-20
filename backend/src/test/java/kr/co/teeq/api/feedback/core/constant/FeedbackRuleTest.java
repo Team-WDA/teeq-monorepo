@@ -15,6 +15,13 @@ class FeedbackRuleTest {
         assertThat(FeedbackRule.isPreviousCallRecallRequired(callIndex)).isEqualTo(expected);
     }
 
+    @DisplayName("별점 이유는 3점 이하일 때만 받을 수 있다")
+    @ParameterizedTest
+    @CsvSource({"1,true", "3,true", "4,false", "5,false"})
+    void isRatingReasonAllowed(int rating, boolean expected) {
+        assertThat(FeedbackRule.isRatingReasonAllowed(rating)).isEqualTo(expected);
+    }
+
     @DisplayName("상세 피드백은 통화 순번이 3의 배수일 때만 초대한다")
     @ParameterizedTest
     @CsvSource({"1,false", "2,false", "3,true", "4,false", "6,true"})

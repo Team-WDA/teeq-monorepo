@@ -26,6 +26,10 @@
         <dt>지난 통화 기억</dt>
         <dd th:text="${feedbackPreviousCallRecallLabel}">기억함</dd>
       </div>
+      <div th:if="${feedback.required.ratingReason != null}">
+        <dt>별점 이유</dt>
+        <dd th:text="${feedback.required.ratingReason}">질문만 했어</dd>
+      </div>
       <div>
         <dt>어색했던 순간</dt>
         <dd th:if="${#lists.isEmpty(feedbackAwkwardMomentLabels)}">-</dd>
@@ -55,10 +59,20 @@
               <td class="numeric-cell" th:text="|${detailed.timingScore}점|">4점</td>
               <td class="feedback-reason-cell" th:text="${detailed.timingReason ?: '-'}">-</td>
             </tr>
-            <tr>
+            <tr th:if="${detailed.personaFitScore != null}">
               <td>성격·말투</td>
               <td class="numeric-cell" th:text="|${detailed.personaFitScore}점|">4점</td>
               <td class="feedback-reason-cell" th:text="${detailed.personaFitReason ?: '-'}">-</td>
+            </tr>
+            <tr th:if="${detailed.toneFitScore != null}">
+              <td>말투</td>
+              <td class="numeric-cell" th:text="|${detailed.toneFitScore}점|">4점</td>
+              <td class="feedback-reason-cell" th:text="${detailed.toneFitReason ?: '-'}">-</td>
+            </tr>
+            <tr th:if="${detailed.attitudeFitScore != null}">
+              <td>태도</td>
+              <td class="numeric-cell" th:text="|${detailed.attitudeFitScore}점|">4점</td>
+              <td class="feedback-reason-cell" th:text="${detailed.attitudeFitReason ?: '-'}">-</td>
             </tr>
             <tr th:unless="${detailed.memoryNotApplicable}">
               <td>대화 기억</td>

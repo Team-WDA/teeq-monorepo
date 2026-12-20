@@ -44,6 +44,53 @@ void main() {
     expect(answers.awkwardMoments, {AwkwardMoment.repeat});
   });
 
+  test('toggleAwkwardMoment_noneClearsNewChoices', () {
+    final answers = const RequiredFeedbackAnswers.empty()
+        .toggleAwkwardMoment(AwkwardMoment.onlyQuestions)
+        .toggleAwkwardMoment(AwkwardMoment.personaMismatch)
+        .toggleAwkwardMoment(AwkwardMoment.none);
+
+    expect(answers.awkwardMoments, {AwkwardMoment.none});
+  });
+
+  test('toggleAwkwardMoment_newChoiceClearsNone', () {
+    final answers = const RequiredFeedbackAnswers.empty()
+        .toggleAwkwardMoment(AwkwardMoment.none)
+        .toggleAwkwardMoment(AwkwardMoment.tooLong);
+
+    expect(answers.awkwardMoments, {AwkwardMoment.tooLong});
+  });
+
+  test('awkwardMomentCodes_matchServerContract', () {
+    expect(AwkwardMoment.values.map((moment) => moment.code), [
+      'CUT',
+      'SLOW',
+      'CONTEXT',
+      'REPEAT',
+      'QUESTIONS',
+      'PERSONA',
+      'NAME',
+      'LONG',
+      'NONE',
+    ]);
+  });
+
+  test('toSubmission_awkwardMomentsFollowDeclarationOrder', () {
+    final submission = const RequiredFeedbackAnswers.empty()
+        .withRating(4)
+        .withRevisitIntention(RevisitIntention.yes)
+        .toggleAwkwardMoment(AwkwardMoment.tooLong)
+        .toggleAwkwardMoment(AwkwardMoment.cut)
+        .toggleAwkwardMoment(AwkwardMoment.frequentNameCalling)
+        .toSubmission(previousCallRecallRequired: false);
+
+    expect(submission!.awkwardMoments, [
+      AwkwardMoment.cut,
+      AwkwardMoment.frequentNameCalling,
+      AwkwardMoment.tooLong,
+    ]);
+  });
+
   test('toggleAwkwardMoment_secondTapRemoves', () {
     final answers = const RequiredFeedbackAnswers.empty()
         .toggleAwkwardMoment(AwkwardMoment.cut)
@@ -136,5 +183,65 @@ void main() {
       _completeWithoutRecall().toSubmission(previousCallRecallRequired: true),
       isNull,
     );
+  });
+
+  test(
+    'ratingReason_clearedWhenRatingRaisedAndStaysClearedWhenLoweredAgain',
+    () {
+      final answers = const RequiredFeedbackAnswers.empty()
+          .withRating(2)
+          .withRatingReason('질문만 했어');
+      expect(answers.ratingReason, '질문만 했어');
+
+      final raised = answers.withRating(5);
+      expect(raised.ratingReason, '');
+      expect(raised.withRating(2).ratingReason, '');
+    },
+  );
+
+  test('withRatingReason_ignoredWhenRatingIsFourOrAbove', () {
+    final answers = const RequiredFeedbackAnswers.empty()
+        .withRating(5)
+        .withRatingReason('x');
+
+    expect(answers.ratingReason, '');
+    expect(answers.isRatingReasonEnabled, isFalse);
+  });
+
+  test('withRatingReason_truncatesToMaximumLength', () {
+    final answers = const RequiredFeedbackAnswers.empty()
+        .withRating(1)
+        .withRatingReason('가' * 101);
+
+    expect(answers.ratingReason.length, 100);
+  });
+
+  test('toSubmission_trimsRatingReasonAndNullsBlank', () {
+    final base = const RequiredFeedbackAnswers.empty()
+        .withRating(3)
+        .withRevisitIntention(RevisitIntention.yes)
+        .toggleAwkwardMoment(AwkwardMoment.none);
+
+    expect(
+      base
+          .withRatingReason('  아쉬워  ')
+          .toSubmission(previousCallRecallRequired: false)!
+          .ratingReason,
+      '아쉬워',
+    );
+    expect(
+      base
+          .withRatingReason('   ')
+          .toSubmission(previousCallRecallRequired: false)!
+          .ratingReason,
+      isNull,
+    );
+  });
+
+  test('equality_includesRatingReason', () {
+    final base = const RequiredFeedbackAnswers.empty().withRating(2);
+
+    expect(base.withRatingReason('a') == base.withRatingReason('b'), isFalse);
+    expect(base.withRatingReason('a') == base.withRatingReason('a'), isTrue);
   });
 }
