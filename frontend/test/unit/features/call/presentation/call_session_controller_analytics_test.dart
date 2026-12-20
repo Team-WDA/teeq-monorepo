@@ -454,6 +454,36 @@ void main() {
     });
   });
 
+  group('call_end 받기 전 이탈', () {
+    test('leaving from questioning reports call_end ringing user_left_ringing '
+        'once', () {
+      _runWithHarness((harness) {
+        harness.controller.prepareCall(CallIntroChoice.checkQuestions);
+        harness.flush();
+        expect(harness.phase, isA<CallQuestioning>());
+
+        harness.controller.rejectIncomingCall();
+        harness.controller.rejectIncomingCall();
+        harness.flush();
+
+        expect(harness.callEnds, [_callEnd('ringing', 'user_left_ringing')]);
+      });
+    });
+
+    test('leaving from the intro guide reports call_end once with an empty '
+        'session id', () {
+      _runWithHarness((harness) {
+        harness.controller.rejectIncomingCall();
+        harness.controller.rejectIncomingCall();
+        harness.flush();
+
+        expect(harness.callEnds, [
+          _callEnd('ringing', 'user_left_ringing', callSessionId: ''),
+        ]);
+      });
+    });
+  });
+
   group('안내 카드', () {
     test('시간 초과 카드에서는 보내지 않고 닫을 때 agent_timeout과 close를 보낸다', () {
       _runWithHarness((harness) {

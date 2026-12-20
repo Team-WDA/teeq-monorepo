@@ -123,7 +123,13 @@ class CallSessionController extends _$CallSessionController {
       readPhase: () => state,
       isMounted: () => ref.mounted,
     );
+    // 컨트롤러가 정리돼도 취소가 나가도록 저장소를 미리 잡아 둔다.
+    final repository = ref.read(callRepositoryProvider);
     ref.onDispose(() {
+      final abandonedCallSessionId = _takeAbandonedCallSessionId();
+      if (abandonedCallSessionId != null) {
+        unawaited(_cancelCallQuietly(repository, abandonedCallSessionId));
+      }
       unawaited(subscription.cancel());
       _timers.cancelAll();
       _stopKeepAlive();

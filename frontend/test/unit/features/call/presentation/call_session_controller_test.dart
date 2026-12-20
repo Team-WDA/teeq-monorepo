@@ -2627,4 +2627,39 @@ void main() {
       });
     });
   });
+
+  group('화면 정리 시 미리 만든 통화 취소', () {
+    test(
+      'disposing the screen with a prepared, unanswered call cancels it',
+      () {
+        _runWithHarness((harness) {
+          harness.prepareCallNow();
+
+          harness.disposeContainer();
+
+          expect(harness.repository.cancelledCallSessionIds, [_callSessionId]);
+        });
+      },
+    );
+
+    test('disposing while connecting before the agent joins cancels it', () {
+      _runWithHarness((harness) {
+        harness.answer();
+
+        harness.disposeContainer();
+
+        expect(harness.repository.cancelledCallSessionIds, [_callSessionId]);
+      });
+    });
+
+    test('a started call is not cancelled on dispose', () {
+      _runWithHarness((harness) {
+        harness.answerAndJoinAgent();
+
+        harness.disposeContainer();
+
+        expect(harness.repository.cancelledCallSessionIds, isEmpty);
+      });
+    });
+  });
 }
