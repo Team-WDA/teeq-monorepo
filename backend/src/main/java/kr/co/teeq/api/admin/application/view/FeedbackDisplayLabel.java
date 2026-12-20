@@ -36,6 +36,10 @@ public final class FeedbackDisplayLabel {
             case SLOW -> "답이 늦음";
             case CONTEXT -> "맥락이 안 맞음";
             case REPEAT -> "같은 말 반복";
+            case QUESTIONS -> "질문만 계속함";
+            case PERSONA -> "고른 성격과 달랐음";
+            case NAME -> "이름을 너무 자주 부름";
+            case LONG -> "말이 너무 긺";
             case NONE -> "없음";
         };
     }

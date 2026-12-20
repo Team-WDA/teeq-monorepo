@@ -8,5 +8,9 @@ public enum AwkwardMoment {
     SLOW,
     CONTEXT,
     REPEAT,
+    QUESTIONS,
+    PERSONA,
+    NAME,
+    LONG,
     NONE
 }

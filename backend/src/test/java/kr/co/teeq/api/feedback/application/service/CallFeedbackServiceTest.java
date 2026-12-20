@@ -187,6 +187,30 @@ class CallFeedbackServiceTest {
     }
 
     @Test
+    void submitRequired_noneCombinedWithNewChoice_isRejected() {
+        givenCallIndex(1);
+
+        assertErrorCode(() -> callFeedbackService.submitRequired(member, CALL_SESSION_ID,
+            required(null, AwkwardMoment.NONE, AwkwardMoment.QUESTIONS)), ErrorCode.INVALID_FEEDBACK_ANSWER);
+    }
+
+    @Test
+    void submitRequired_newChoices_areSavedAsRows() {
+        givenCallIndex(1);
+        willAnswer(returnsFirstArg()).given(requiredFeedbackRepository).saveAndFlush(any(RequiredFeedback.class));
+
+        callFeedbackService.submitRequired(member, CALL_SESSION_ID,
+            required(null, AwkwardMoment.QUESTIONS, AwkwardMoment.LONG));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<RequiredFeedbackAwkwardMoment>> childCaptor = ArgumentCaptor.forClass(List.class);
+        verify(requiredFeedbackAwkwardMomentRepository).saveAll(childCaptor.capture());
+        assertThat(childCaptor.getValue())
+            .extracting(RequiredFeedbackAwkwardMoment::getAwkwardMoment)
+            .containsExactly(AwkwardMoment.QUESTIONS, AwkwardMoment.LONG);
+    }
+
+    @Test
     void submitRequired_duplicateMoments_isRejected() {
         givenCallIndex(1);
 

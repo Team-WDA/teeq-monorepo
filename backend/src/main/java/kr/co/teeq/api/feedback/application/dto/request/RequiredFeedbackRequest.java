@@ -26,7 +26,8 @@ public record RequiredFeedbackRequest(
     PreviousCallRecall previousCallRecall,
 
     @NotEmpty(message = "어색했던 순간을 1개 이상 선택해 주세요.")
-    @Schema(description = "어색했던 순간 목록. 중복 불가이며 NONE은 단독으로만 선택할 수 있다.", example = "[\"CUT\", \"SLOW\"]")
+    @Schema(description = "어색했던 순간 목록. 값은 CUT, SLOW, CONTEXT, REPEAT, QUESTIONS, PERSONA, NAME, LONG, NONE이다. "
+        + "중복 불가이며 NONE은 단독으로만 선택할 수 있다.", example = "[\"CUT\", \"SLOW\"]")
     List<@NotNull(message = "어색했던 순간 선택지가 비어 있습니다.") AwkwardMoment> awkwardMoments
 ) {
 
