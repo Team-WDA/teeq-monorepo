@@ -57,13 +57,6 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
-	<key>UISupportedInterfaceOrientations~ipad</key>
-	<array>
-		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationPortraitUpsideDown</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
-	</array>
 	<key>GIDClientID</key>
 	<!-- TODO(사용자): GoogleService-Info.plist의 CLIENT_ID 값으로 바꾼다. 바꾸기 전에는 Google 로그인이 동작하지 않는다. -->
 	<string>152720764995-os5om4a54uuthmfuajqrdgellk1vra92.apps.googleusercontent.com</string>
