@@ -49,6 +49,9 @@ class CallPhaseCardOverlay extends StatelessWidget {
   }
 
   Widget? _card() => switch (phase) {
+    CallIntroGuide() ||
+    CallPreparing() ||
+    CallQuestioning() ||
     CallRinging() ||
     CallRequestingPermission() ||
     CallStarting() ||

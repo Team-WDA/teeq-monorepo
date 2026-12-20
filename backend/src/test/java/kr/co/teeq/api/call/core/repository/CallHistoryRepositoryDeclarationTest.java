@@ -84,6 +84,27 @@ class CallHistoryRepositoryDeclarationTest {
     }
 
     @Test
+    void countReturningMembersExcludingInternal_excludesZeroSecondEndedCalls() throws NoSuchMethodException {
+        Method method = CallHistoryRepository.class.getMethod(
+            "countReturningMembersExcludingInternal", Instant.class, Instant.class, long.class);
+
+        assertThat(method.getAnnotation(Query.class).value())
+            .contains("not (c.status = 'ENDED' and c.duration_seconds = 0)");
+    }
+
+    @Test
+    void countCallIndex_declaresQueryExcludingZeroSecondEndedCalls() throws NoSuchMethodException {
+        Method method = CallHistoryRepository.class.getMethod(
+            "countCallIndex", UUID.class, Collection.class, CallStatus.class, Instant.class);
+
+        assertThat(method.getAnnotation(Query.class).value())
+            .contains("c.member.id = :memberId", "c.deleted = false")
+            .contains("c.status not in :excludedStatuses")
+            .contains("c.startedAt <= :startedAt")
+            .contains("not (c.status = :endedStatus and c.durationSeconds = 0)");
+    }
+
+    @Test
     void findLatestFeedbackableCall_declaresFeedbackableRuleQuery() throws NoSuchMethodException {
         Method method = CallHistoryRepository.class.getMethod(
             "findLatestFeedbackableCall", UUID.class, CallStatus.class, CallStatus.class, Limit.class);
@@ -95,6 +116,18 @@ class CallHistoryRepositoryDeclarationTest {
             .contains("c.status = :endedStatus and c.durationSeconds > 0")
             .contains("order by c.startedAt desc");
         assertThat(method.getGenericReturnType().getTypeName()).contains("Optional");
+    }
+
+    @Test
+    void existsFeedbackableCall_declaresSameStatusRuleAsLatestQuery() throws NoSuchMethodException {
+        Method method = CallHistoryRepository.class.getMethod(
+            "existsFeedbackableCall", UUID.class, CallStatus.class, CallStatus.class);
+
+        assertThat(method.getAnnotation(Query.class).value())
+            .contains("c.member.id = :memberId", "c.deleted = false")
+            .contains("c.status = :expiredStatus")
+            .contains("c.status = :endedStatus and c.durationSeconds > 0");
+        assertThat(method.getReturnType()).isEqualTo(boolean.class);
     }
 
     @Test

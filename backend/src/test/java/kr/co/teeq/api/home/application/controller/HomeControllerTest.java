@@ -98,7 +98,7 @@ class HomeControllerTest {
         given(homeService.getHome(member)).willReturn(new HomeResponse("티큐",
             CharacterType.CHARACTER_3, CharacterMood.CURIOUS,
             List.of("다정한", "차분한", "든든한"), "소연아,\n오늘 하루 어땠어?",
-            new CallLimitStatusResponse(300, 1500, 1200, true), null));
+            new CallLimitStatusResponse(300, 1500, 1200, true), null, true));
 
         mockMvc.perform(get("/api/home").header(HttpHeaders.AUTHORIZATION, bearer))
             .andExpect(status().isOk())
@@ -108,7 +108,8 @@ class HomeControllerTest {
             .andExpect(jsonPath("$.personalityTags[0]").value("다정한"))
             .andExpect(jsonPath("$.greeting").value("소연아,\n오늘 하루 어땠어?"))
             .andExpect(jsonPath("$.callLimit.canStart").value(true))
-            .andExpect(jsonPath("$.pendingFeedback").value(org.hamcrest.Matchers.nullValue()));
+            .andExpect(jsonPath("$.pendingFeedback").value(org.hamcrest.Matchers.nullValue()))
+            .andExpect(jsonPath("$.hasPreviousCall").value(true));
     }
 
     @TestConfiguration

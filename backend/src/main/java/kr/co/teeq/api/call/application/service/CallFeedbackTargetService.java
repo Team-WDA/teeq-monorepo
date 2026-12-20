@@ -48,10 +48,15 @@ public class CallFeedbackTargetService {
                 callHistory.getId(), callHistory.getCallSessionId(), countCallIndex(member, callHistory)));
     }
 
+    // 피드백 대상이 될 만한 이전 통화가 있는지
+    @Transactional(readOnly = true)
+    public boolean hasFeedbackableCall(Member member) {
+        return callHistoryRepository.existsFeedbackableCall(member.getId(), CallStatus.ENDED, CallStatus.EXPIRED);
+    }
+
     private int countCallIndex(Member member, CallHistory callHistory) {
-        long callIndex = callHistoryRepository
-            .countByMemberIdAndStatusNotInAndStartedAtLessThanEqualAndDeletedFalse(
-                member.getId(), CALL_INDEX_EXCLUDED_STATUSES, callHistory.getStartedAt());
+        long callIndex = callHistoryRepository.countCallIndex(
+            member.getId(), CALL_INDEX_EXCLUDED_STATUSES, CallStatus.ENDED, callHistory.getStartedAt());
         return Math.toIntExact(callIndex);
     }
 

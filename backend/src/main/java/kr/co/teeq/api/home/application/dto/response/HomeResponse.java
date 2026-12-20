@@ -28,7 +28,10 @@ public record HomeResponse(
     CallLimitStatusResponse callLimit,
 
     @Schema(description = "필수 피드백을 제출해야 하는 통화. 없으면 null", nullable = true)
-    PendingFeedbackResponse pendingFeedback
+    PendingFeedbackResponse pendingFeedback,
+
+    @Schema(description = "피드백 대상이 될 만한 이전 통화가 있는지. 첫 통화이면 false")
+    boolean hasPreviousCall
 ) {
 
 }
