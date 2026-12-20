@@ -27,6 +27,7 @@ final class LiveKitCallRoomGateway implements CallRoomGateway {
   EventsListener<RoomEvent>? _listener;
   String? _serverUrl;
   bool _isMicrophoneMuted = false;
+  Map<String, String> _participantAttributes = const {};
   bool _isAgentPresentReported = false;
   bool _isLocalHangupRequested = false;
   bool _isDisposed = false;
@@ -39,11 +40,13 @@ final class LiveKitCallRoomGateway implements CallRoomGateway {
     required String serverUrl,
     required String accessToken,
     bool isMicrophoneMuted = false,
+    Map<String, String> participantAttributes = const {},
   }) async {
     // 새 통화 연결을 시작할 때만 직접 끊음 플래그를 초기화한다(재접속에서는 초기화하지 않는다).
     _isLocalHangupRequested = false;
     _serverUrl = serverUrl;
     _isMicrophoneMuted = isMicrophoneMuted;
+    _participantAttributes = participantAttributes;
     await _connectNewRoom(serverUrl: serverUrl, accessToken: accessToken);
   }
 
@@ -129,6 +132,7 @@ final class LiveKitCallRoomGateway implements CallRoomGateway {
     try {
       await room.connect(serverUrl, accessToken);
       _throwIfStale(room);
+      _sendParticipantAttributes(room);
       _emit(
         CallRoomConnected(
           isAgentPresent: room.remoteParticipants.values.any(_isAgent),
@@ -143,6 +147,29 @@ final class LiveKitCallRoomGateway implements CallRoomGateway {
     if (room.remoteParticipants.values.any(_isAgent)) {
       _reportAgentPresent();
     }
+  }
+
+  /// 보관한 attributes를 기다리지 않고 보낸다. SDK `setAttributes`는 서버 응답을 최대 5초
+  /// 기다리므로 접속 흐름을 막지 않는다. 값은 로그에 남기지 않는다.
+  void _sendParticipantAttributes(Room room) {
+    if (_participantAttributes.isEmpty) {
+      return;
+    }
+    final localParticipant = room.localParticipant;
+    if (localParticipant == null) {
+      return;
+    }
+    unawaited(
+      localParticipant.setAttributes(_participantAttributes).catchError((
+        Object error,
+      ) {
+        _logger.log(
+          '참가자 attributes 전달 실패: ${error.runtimeType}',
+          name: _logName,
+          level: AppLogLevel.warning,
+        );
+      }),
+    );
   }
 
   bool get _isConnectionCancelled => _isDisposed || _isLocalHangupRequested;
