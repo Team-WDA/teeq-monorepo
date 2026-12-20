@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-20T08:30:48Z",
-    "currentVersion": "0.53.0",
+    "lastUpdated": "2026-12-20T10:56:19Z",
+    "currentVersion": "0.53.1",
     "projectTypes": [
       "spring",
       "flutter"
     ],
-    "totalReleases": 69
+    "totalReleases": 70
   },
   "releases": [
+    {
+      "version": "0.53.1",
+      "project_types": [
+        "spring",
+        "flutter"
+      ],
+      "date": "2026-12-20",
+      "pr_number": null,
+      "raw_summary": "## [0.53.1]\n\n### 🔧 변경사항\n- iOS를 iPhone 전용으로 변경해 iPad 지원 제외 (#133)",
+      "parsed_changes": {
+        "변경사항": {
+          "title": "🔧 변경사항",
+          "items": [
+            "iOS를 iPhone 전용으로 변경해 iPad 지원 제외 (#133)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.53.0",
       "project_types": [
