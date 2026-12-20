@@ -18,6 +18,7 @@ class HomeResponseDto {
     required this.personalityTags,
     required this.greeting,
     this.pendingFeedback,
+    this.hasPreviousCall = false,
   });
 
   factory HomeResponseDto.fromJson(Map<String, dynamic> json) =>
@@ -31,6 +32,8 @@ class HomeResponseDto {
   final List<String> personalityTags;
   final String greeting;
   final PendingFeedbackDto? pendingFeedback;
+  @JsonKey(defaultValue: false)
+  final bool hasPreviousCall;
 
   HomeSummary toHomeSummary() => HomeSummary(
     characterName: characterName,
@@ -39,5 +42,6 @@ class HomeResponseDto {
     personalityTags: personalityTags,
     greeting: greeting,
     pendingFeedback: pendingFeedback?.toPendingFeedback(),
+    hasPreviousCall: hasPreviousCall,
   );
 }
