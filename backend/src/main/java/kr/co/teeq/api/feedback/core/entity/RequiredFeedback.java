@@ -41,17 +41,22 @@ public class RequiredFeedback extends BaseEntity {
     @Column(length = 20)
     private PreviousCallRecall previousCallRecall;
 
+    // 별점 3점 이하에서만 받는 선택 사유
+    @Column(length = 100)
+    private String ratingReason;
+
     private RequiredFeedback(CallHistory callHistory, int rating, RevisitIntention revisitIntention,
-        PreviousCallRecall previousCallRecall) {
+        PreviousCallRecall previousCallRecall, String ratingReason) {
         this.callHistory = callHistory;
         this.rating = rating;
         this.revisitIntention = revisitIntention;
         this.previousCallRecall = previousCallRecall;
+        this.ratingReason = ratingReason;
     }
 
     public static RequiredFeedback of(CallHistory callHistory, int rating, RevisitIntention revisitIntention,
-        PreviousCallRecall previousCallRecall) {
-        return new RequiredFeedback(callHistory, rating, revisitIntention, previousCallRecall);
+        PreviousCallRecall previousCallRecall, String ratingReason) {
+        return new RequiredFeedback(callHistory, rating, revisitIntention, previousCallRecall, ratingReason);
     }
 
 }

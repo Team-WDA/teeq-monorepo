@@ -47,11 +47,12 @@ public interface FeedbackControllerDocs {
             통화 종료 후 필수 피드백을 제출한다. 통화당 한 번만 제출할 수 있다.
             지난 통화 기억(`previousCallRecall`)은 두 번째 통화부터 필수이고 첫 통화에서는 보내면 안 된다.
             어색했던 순간(`awkwardMoments`)은 중복할 수 없고 `NONE`은 단독으로만 선택할 수 있다.
+            별점 이유(`ratingReason`)는 선택이며 별점 3점 이하에서만 보낼 수 있다. 공백뿐인 문자열은 값이 없는 것으로 처리한다.
             응답의 `detailedFeedbackInvited`가 true이면 이어서 상세 피드백을 받는다(세 번째 통화마다).""")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "제출 성공"),
         @ApiResponse(responseCode = "400",
-            description = "`INVALID_REQUEST`: 필수 값이 없거나 점수가 1~5 범위를 벗어남, 목록이 비어 있음(`errorMessage`에 사유). `MALFORMED_REQUEST_BODY`: 요청 본문이 올바른 JSON이 아니거나 정의되지 않은 선택지 값. `INVALID_FEEDBACK_ANSWER`: 지난 통화 기억 필수·금지 규칙 위반, 어색했던 순간 중복 또는 `NONE` 혼합",
+            description = "`INVALID_REQUEST`: 필수 값이 없거나 점수가 1~5 범위를 벗어남, 글자 수 초과, 목록이 비어 있음(`errorMessage`에 사유). `MALFORMED_REQUEST_BODY`: 요청 본문이 올바른 JSON이 아니거나 정의되지 않은 선택지 값. `INVALID_FEEDBACK_ANSWER`: 지난 통화 기억 필수·금지 규칙 위반, 어색했던 순간 중복 또는 `NONE` 혼합, 별점 4점 이상에서 이유 전송",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
         @ApiResponse(responseCode = "401",
             description = "`UNAUTHENTICATED`: Authorization 헤더가 없거나 Access Token이 유효하지 않거나 삭제된 회원임. `EXPIRED_TOKEN`: Access Token이 만료됨(토큰 재발급 후 재시도)",

@@ -14,12 +14,13 @@ public record CallFeedbackResponse(
     DetailedPart detailed
 ) {
 
-    // 지난 통화 기억 여부는 첫 통화에는 묻지 않아 null일 수 있다. 어색했던 순간은 선택지 선언 순서다
+    // 지난 통화 기억 여부는 첫 통화에는 묻지 않아 null일 수 있다. 별점 이유는 3점 이하에서 입력했을 때만 있다. 어색했던 순간은 선택지 선언 순서다
     public record RequiredPart(
         int rating,
         RevisitIntention revisitIntention,
         PreviousCallRecall previousCallRecall,
-        List<AwkwardMoment> awkwardMoments
+        List<AwkwardMoment> awkwardMoments,
+        String ratingReason
     ) {
 
     }

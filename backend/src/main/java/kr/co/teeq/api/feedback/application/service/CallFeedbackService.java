@@ -69,9 +69,12 @@ public class CallFeedbackService {
         }
         validatePreviousCallRecall(request, target.callIndex());
         validateAwkwardMoments(request.awkwardMoments());
+        String ratingReason = blankToNull(request.ratingReason());
+        validateRatingReason(request.rating(), ratingReason);
 
         RequiredFeedback requiredFeedback = saveRequiredFeedback(RequiredFeedback.of(
-            target.callHistory(), request.rating(), request.revisitIntention(), request.previousCallRecall()));
+            target.callHistory(), request.rating(), request.revisitIntention(), request.previousCallRecall(),
+            ratingReason));
         requiredFeedbackAwkwardMomentRepository.saveAll(request.awkwardMoments().stream()
             .map(awkwardMoment -> RequiredFeedbackAwkwardMoment.of(requiredFeedback, awkwardMoment))
             .toList());
@@ -108,6 +111,13 @@ public class CallFeedbackService {
     private void validatePreviousCallRecall(RequiredFeedbackRequest request, int callIndex) {
         boolean required = FeedbackRule.isPreviousCallRecallRequired(callIndex);
         if (required != (request.previousCallRecall() != null)) {
+            throw new CustomException(ErrorCode.INVALID_FEEDBACK_ANSWER);
+        }
+    }
+
+    // 별점 이유는 낮은 별점에서만 받는다
+    private void validateRatingReason(int rating, String ratingReason) {
+        if (ratingReason != null && !FeedbackRule.isRatingReasonAllowed(rating)) {
             throw new CustomException(ErrorCode.INVALID_FEEDBACK_ANSWER);
         }
     }

@@ -542,7 +542,7 @@ class AdminCallControllerTest {
             .willReturn(new AdminCallDetailResponse(endedCall(), ConversationState.EMPTY, null));
         given(feedbackQueryService.getByCallSessionId(SESSION_ID)).willReturn(Optional.of(new CallFeedbackResponse(
             new CallFeedbackResponse.RequiredPart(3, RevisitIntention.NEUTRAL, null,
-                List.of(AwkwardMoment.CUT, AwkwardMoment.SLOW)),
+                List.of(AwkwardMoment.CUT, AwkwardMoment.SLOW), null),
             null)));
 
         mockMvc.perform(get(PATH + "/{id}", SESSION_ID).with(asAdmin()))
@@ -564,7 +564,7 @@ class AdminCallControllerTest {
         given(adminCallDetailService.getDetail(SESSION_ID))
             .willReturn(new AdminCallDetailResponse(endedCall(), ConversationState.EMPTY, null));
         given(feedbackQueryService.getByCallSessionId(SESSION_ID)).willReturn(Optional.of(new CallFeedbackResponse(
-            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, PreviousCallRecall.REMEMBERED, List.of()),
+            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, PreviousCallRecall.REMEMBERED, List.of(), null),
             detailedPart(null, null, true))));
 
         mockMvc.perform(get(PATH + "/{id}", SESSION_ID).with(asAdmin()))
@@ -588,7 +588,7 @@ class AdminCallControllerTest {
         given(adminCallDetailService.getDetail(SESSION_ID))
             .willReturn(new AdminCallDetailResponse(endedCall(), ConversationState.EMPTY, null));
         given(feedbackQueryService.getByCallSessionId(SESSION_ID)).willReturn(Optional.of(new CallFeedbackResponse(
-            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, null, List.of()),
+            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, null, List.of(), null),
             detailedPart(2, "지난 이야기를 잊었어", false))));
 
         mockMvc.perform(get(PATH + "/{id}", SESSION_ID).with(asAdmin()))
@@ -601,7 +601,7 @@ class AdminCallControllerTest {
         given(adminCallDetailService.getDetail(SESSION_ID))
             .willReturn(new AdminCallDetailResponse(endedCall(), ConversationState.EMPTY, null));
         given(feedbackQueryService.getByCallSessionId(SESSION_ID)).willReturn(Optional.of(new CallFeedbackResponse(
-            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, null, List.of()),
+            new CallFeedbackResponse.RequiredPart(5, RevisitIntention.YES, null, List.of(), null),
             detailedPart(null, null, true))));
 
         mockMvc.perform(get(PATH + "/{id}", SESSION_ID).with(asAdmin()))

@@ -136,7 +136,7 @@ public class FeedbackQueryService {
             .sorted(Comparator.naturalOrder())
             .toList();
         return new RequiredPart(feedback.getRating(), feedback.getRevisitIntention(),
-            feedback.getPreviousCallRecall(), awkwardMoments);
+            feedback.getPreviousCallRecall(), awkwardMoments, feedback.getRatingReason());
     }
 
     private DetailedPart toDetailedPart(DetailedFeedback feedback) {

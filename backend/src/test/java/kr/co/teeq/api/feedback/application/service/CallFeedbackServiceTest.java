@@ -86,7 +86,12 @@ class CallFeedbackServiceTest {
     }
 
     private static RequiredFeedbackRequest required(PreviousCallRecall recall, AwkwardMoment... moments) {
-        return new RequiredFeedbackRequest(4, RevisitIntention.YES, recall, Arrays.asList(moments));
+        return new RequiredFeedbackRequest(4, RevisitIntention.YES, recall, Arrays.asList(moments), null);
+    }
+
+    private static RequiredFeedbackRequest requiredWithReason(int rating, String ratingReason) {
+        return new RequiredFeedbackRequest(rating, RevisitIntention.YES, null, List.of(AwkwardMoment.CUT),
+            ratingReason);
     }
 
     private static DetailedFeedbackRequest detailed(Integer memoryScore, String memoryReason,
@@ -208,6 +213,51 @@ class CallFeedbackServiceTest {
         assertThat(childCaptor.getValue())
             .extracting(RequiredFeedbackAwkwardMoment::getAwkwardMoment)
             .containsExactly(AwkwardMoment.QUESTIONS, AwkwardMoment.LONG);
+    }
+
+    @Test
+    void submitRequired_lowRatingWithReason_savesStrippedReason() {
+        givenCallIndex(1);
+        willAnswer(returnsFirstArg()).given(requiredFeedbackRepository).saveAndFlush(any(RequiredFeedback.class));
+
+        callFeedbackService.submitRequired(member, CALL_SESSION_ID, requiredWithReason(3, "  질문만 해서 지루했어 "));
+
+        ArgumentCaptor<RequiredFeedback> parentCaptor = ArgumentCaptor.forClass(RequiredFeedback.class);
+        verify(requiredFeedbackRepository).saveAndFlush(parentCaptor.capture());
+        assertThat(parentCaptor.getValue().getRatingReason()).isEqualTo("질문만 해서 지루했어");
+    }
+
+    @Test
+    void submitRequired_highRatingWithReason_isRejectedWithoutSaving() {
+        givenCallIndex(1);
+
+        assertErrorCode(() -> callFeedbackService.submitRequired(member, CALL_SESSION_ID,
+            requiredWithReason(4, "좋았어")), ErrorCode.INVALID_FEEDBACK_ANSWER);
+        verify(requiredFeedbackRepository, never()).saveAndFlush(any(RequiredFeedback.class));
+    }
+
+    @Test
+    void submitRequired_highRatingWithBlankReason_isSavedAsNull() {
+        givenCallIndex(1);
+        willAnswer(returnsFirstArg()).given(requiredFeedbackRepository).saveAndFlush(any(RequiredFeedback.class));
+
+        callFeedbackService.submitRequired(member, CALL_SESSION_ID, requiredWithReason(5, "   "));
+
+        ArgumentCaptor<RequiredFeedback> parentCaptor = ArgumentCaptor.forClass(RequiredFeedback.class);
+        verify(requiredFeedbackRepository).saveAndFlush(parentCaptor.capture());
+        assertThat(parentCaptor.getValue().getRatingReason()).isNull();
+    }
+
+    @Test
+    void submitRequired_lowRatingWithoutReason_isAccepted() {
+        givenCallIndex(1);
+        willAnswer(returnsFirstArg()).given(requiredFeedbackRepository).saveAndFlush(any(RequiredFeedback.class));
+
+        callFeedbackService.submitRequired(member, CALL_SESSION_ID, requiredWithReason(1, null));
+
+        ArgumentCaptor<RequiredFeedback> parentCaptor = ArgumentCaptor.forClass(RequiredFeedback.class);
+        verify(requiredFeedbackRepository).saveAndFlush(parentCaptor.capture());
+        assertThat(parentCaptor.getValue().getRatingReason()).isNull();
     }
 
     @Test

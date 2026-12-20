@@ -104,7 +104,7 @@ class FeedbackQueryServiceTest {
     }
 
     private static RequiredFeedback required(CallHistory callHistory, int rating) {
-        return RequiredFeedback.of(callHistory, rating, RevisitIntention.YES, null);
+        return RequiredFeedback.of(callHistory, rating, RevisitIntention.YES, null, null);
     }
 
     private static DetailedFeedback detailed(CallHistory callHistory, boolean memoryNotApplicable) {
@@ -282,7 +282,7 @@ class FeedbackQueryServiceTest {
     @Test
     void getByCallSessionId_withRequiredOnly_hasNullDetailed() {
         RequiredFeedback requiredFeedback = RequiredFeedback.of(callHistory(FIRST_CALL_ID, FIRST_SESSION_ID), 4,
-            RevisitIntention.NEUTRAL, PreviousCallRecall.UNSURE);
+            RevisitIntention.NEUTRAL, PreviousCallRecall.UNSURE, "질문만 해서 지루했어");
         given(requiredFeedbackRepository.findByCallHistoryCallSessionIdAndDeletedFalse(FIRST_SESSION_ID))
             .willReturn(Optional.of(requiredFeedback));
         // 저장 순서와 상관없이 선택지 선언 순서로 보인다
@@ -296,7 +296,7 @@ class FeedbackQueryServiceTest {
         CallFeedbackResponse response = feedbackQueryService.getByCallSessionId(FIRST_SESSION_ID).orElseThrow();
 
         assertThat(response.required()).isEqualTo(new CallFeedbackResponse.RequiredPart(4, RevisitIntention.NEUTRAL,
-            PreviousCallRecall.UNSURE, List.of(AwkwardMoment.CUT, AwkwardMoment.REPEAT)));
+            PreviousCallRecall.UNSURE, List.of(AwkwardMoment.CUT, AwkwardMoment.REPEAT), "질문만 해서 지루했어"));
         assertThat(response.detailed()).isNull();
         verifyNoInteractions(detailedFeedbackStartReasonRepository);
     }

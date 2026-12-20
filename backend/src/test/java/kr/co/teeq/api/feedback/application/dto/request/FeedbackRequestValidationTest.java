@@ -24,7 +24,11 @@ class FeedbackRequestValidationTest {
     }
 
     private static RequiredFeedbackRequest required(Integer rating, List<AwkwardMoment> moments) {
-        return new RequiredFeedbackRequest(rating, RevisitIntention.YES, null, moments);
+        return new RequiredFeedbackRequest(rating, RevisitIntention.YES, null, moments, null);
+    }
+
+    private static RequiredFeedbackRequest requiredWithReason(String ratingReason) {
+        return new RequiredFeedbackRequest(3, RevisitIntention.YES, null, List.of(AwkwardMoment.CUT), ratingReason);
     }
 
     private static DetailedFeedbackRequest detailed(Integer timingScore, String timingReason, Integer memoryScore,
@@ -48,6 +52,12 @@ class FeedbackRequestValidationTest {
         assertThat(violatedProperties(required(0, List.of(AwkwardMoment.CUT)))).containsExactly("rating");
         assertThat(violatedProperties(required(6, List.of(AwkwardMoment.CUT)))).containsExactly("rating");
         assertThat(violatedProperties(required(null, List.of(AwkwardMoment.CUT)))).containsExactly("rating");
+    }
+
+    @Test
+    void ratingReasonOver100Characters_isRejected() {
+        assertThat(violatedProperties(requiredWithReason("가".repeat(100)))).isEmpty();
+        assertThat(violatedProperties(requiredWithReason("가".repeat(101)))).containsExactly("ratingReason");
     }
 
     @Test

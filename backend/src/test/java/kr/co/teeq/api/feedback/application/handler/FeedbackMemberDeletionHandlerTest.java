@@ -73,7 +73,7 @@ class FeedbackMemberDeletionHandlerTest {
     @Test
     void handle_softDeletesFeedbacksAndTheirChildren() {
         CallHistory callHistory = callHistory();
-        RequiredFeedback requiredFeedback = RequiredFeedback.of(callHistory, 4, RevisitIntention.YES, null);
+        RequiredFeedback requiredFeedback = RequiredFeedback.of(callHistory, 4, RevisitIntention.YES, null, null);
         RequiredFeedbackAwkwardMoment firstMoment =
             RequiredFeedbackAwkwardMoment.of(requiredFeedback, AwkwardMoment.CUT);
         RequiredFeedbackAwkwardMoment secondMoment =
