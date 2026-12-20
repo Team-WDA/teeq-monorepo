@@ -33,8 +33,17 @@ class FeedbackRequestValidationTest {
 
     private static DetailedFeedbackRequest detailed(Integer timingScore, String timingReason, Integer memoryScore,
         Boolean memoryNotApplicable, String freeText, List<StartReason> startReasons, String otherText) {
-        return new DetailedFeedbackRequest(timingScore, timingReason, 5, null, memoryScore, null,
-            memoryNotApplicable, 3, null, 2, null, 1, null, freeText, startReasons, otherText);
+        return detailedWithToneAndAttitude(timingScore, timingReason, 5, null, 4, null, memoryScore,
+            memoryNotApplicable, freeText, startReasons, otherText);
+    }
+
+    private static DetailedFeedbackRequest detailedWithToneAndAttitude(Integer timingScore, String timingReason,
+        Integer toneFitScore, String toneFitReason, Integer attitudeFitScore, String attitudeFitReason,
+        Integer memoryScore, Boolean memoryNotApplicable, String freeText, List<StartReason> startReasons,
+        String otherText) {
+        return new DetailedFeedbackRequest(timingScore, timingReason, toneFitScore, toneFitReason,
+            attitudeFitScore, attitudeFitReason, memoryScore, null, memoryNotApplicable, 3, null, 2, null, 1, null,
+            freeText, startReasons, otherText);
     }
 
     private static DetailedFeedbackRequest validDetailed() {
@@ -45,6 +54,27 @@ class FeedbackRequestValidationTest {
     void validRequests_haveNoViolations() {
         assertThat(violatedProperties(required(5, List.of(AwkwardMoment.NONE)))).isEmpty();
         assertThat(violatedProperties(validDetailed())).isEmpty();
+    }
+
+    @Test
+    void toneAndAttitudeScoreRules_areEnforced() {
+        List<StartReason> reasons = List.of(StartReason.NEED_TO_TALK);
+        assertThat(violatedProperties(detailedWithToneAndAttitude(4, null, null, null, 4, null, 3, false, null,
+            reasons, null))).containsExactly("toneFitScore");
+        assertThat(violatedProperties(detailedWithToneAndAttitude(4, null, 4, null, 6, null, 3, false, null,
+            reasons, null))).containsExactly("attitudeFitScore");
+        assertThat(violatedProperties(detailedWithToneAndAttitude(4, null, 4, null, null, null, 3, false, null,
+            reasons, null))).containsExactly("attitudeFitScore");
+        assertThat(violatedProperties(detailedWithToneAndAttitude(4, null, 4, "가".repeat(101), 4, "가".repeat(101),
+            3, false, null, reasons, null))).containsExactlyInAnyOrder("toneFitReason", "attitudeFitReason");
+    }
+
+    @Test
+    void toneScoreMissing_hasKoreanMessage() {
+        var violations = VALIDATOR.validate(detailedWithToneAndAttitude(4, null, null, null, 4, null, 3, false,
+            null, List.of(StartReason.NEED_TO_TALK), null));
+        assertThat(violations).extracting(violation -> violation.getMessage())
+            .containsExactly("말투 점수를 입력해 주세요.");
     }
 
     @Test

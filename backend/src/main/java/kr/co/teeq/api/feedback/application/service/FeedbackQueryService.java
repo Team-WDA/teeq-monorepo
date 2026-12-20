@@ -148,6 +148,8 @@ public class FeedbackQueryService {
         return new DetailedPart(
             feedback.getTimingScore(), feedback.getTimingReason(),
             feedback.getPersonaFitScore(), feedback.getPersonaFitReason(),
+            feedback.getToneFitScore(), feedback.getToneFitReason(),
+            feedback.getAttitudeFitScore(), feedback.getAttitudeFitReason(),
             feedback.getMemoryScore(), feedback.getMemoryReason(), feedback.isMemoryNotApplicable(),
             feedback.getEmpathyTrustScore(), feedback.getEmpathyTrustReason(),
             feedback.getPersonalComfortScore(), feedback.getPersonalComfortReason(),

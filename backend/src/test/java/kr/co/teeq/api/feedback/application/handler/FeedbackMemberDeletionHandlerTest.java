@@ -66,7 +66,7 @@ class FeedbackMemberDeletionHandlerTest {
     }
 
     private DetailedFeedback detailedFeedback(CallHistory callHistory) {
-        return DetailedFeedback.of(callHistory, 5, null, 5, null, null, null, true, 5, null, 5, null, 5, null,
+        return DetailedFeedback.of(callHistory, 5, null, 5, null, 5, null, null, null, true, 5, null, 5, null, 5, null,
             null, null);
     }
 

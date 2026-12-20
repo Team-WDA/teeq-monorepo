@@ -624,7 +624,7 @@ class AdminCallControllerTest {
 
     private CallFeedbackResponse.DetailedPart detailedPart(Integer memoryScore, String memoryReason,
         boolean memoryNotApplicable) {
-        return new CallFeedbackResponse.DetailedPart(4, "타이밍이 좋았어", 5, null, memoryScore, memoryReason,
+        return new CallFeedbackResponse.DetailedPart(4, "타이밍이 좋았어", null, null, 5, null, 4, null, memoryScore, memoryReason,
             memoryNotApplicable, 4, null, 3, null, 2, "조금 불안했어", "<b>좋았어</b>\n다음에도",
             List.of(StartReason.NEED_TO_TALK, StartReason.OTHER), "산책하다가");
     }

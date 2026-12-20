@@ -173,7 +173,8 @@ public class CallFeedbackService {
     private DetailedFeedback toEntity(CallHistory callHistory, DetailedFeedbackRequest request) {
         return DetailedFeedback.of(callHistory,
             request.timingScore(), request.timingReason(),
-            request.personaFitScore(), request.personaFitReason(),
+            request.toneFitScore(), request.toneFitReason(),
+            request.attitudeFitScore(), request.attitudeFitReason(),
             request.memoryScore(), request.memoryReason(), request.memoryNotApplicable(),
             request.empathyTrustScore(), request.empathyTrustReason(),
             request.personalComfortScore(), request.personalComfortReason(),
@@ -185,7 +186,8 @@ public class CallFeedbackService {
     private DetailedFeedbackRequest normalize(DetailedFeedbackRequest request) {
         return new DetailedFeedbackRequest(
             request.timingScore(), blankToNull(request.timingReason()),
-            request.personaFitScore(), blankToNull(request.personaFitReason()),
+            request.toneFitScore(), blankToNull(request.toneFitReason()),
+            request.attitudeFitScore(), blankToNull(request.attitudeFitReason()),
             request.memoryScore(), blankToNull(request.memoryReason()), request.memoryNotApplicable(),
             request.empathyTrustScore(), blankToNull(request.empathyTrustReason()),
             request.personalComfortScore(), blankToNull(request.personalComfortReason()),
