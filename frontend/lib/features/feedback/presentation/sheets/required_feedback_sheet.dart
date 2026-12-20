@@ -95,93 +95,106 @@ class _RequiredFeedbackSheetContent extends ConsumerWidget {
           MediaQuery.sizeOf(context).height -
           AppLayout.requiredSheetTopOffset -
           bottomSafeAreaInset,
-      child: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
+      // 키보드가 올라오면 스크롤 영역이 줄어 고정 버튼이 키보드 위에 놓인다.
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              // 빈 곳을 탭하거나 드래그하면 키보드를 내린다.
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () => FocusScope.of(context).unfocus(),
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(
+                    horizontalMargin,
+                    AppLayout.requiredSheetContentTopInset,
+                    horizontalMargin,
+                    AppSpacing.space20,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpacing.space20,
+                    children: [
+                      const RequiredFeedbackSheetHeader(),
+                      RequiredFeedbackQuestion(
+                        title: numbered('오늘 통화, 마음에 들었어?'),
+                        child: FeedbackStarRating(
+                          value: answers.rating,
+                          onChanged: controller.setRating,
+                        ),
+                      ),
+                      if (answers.isRatingReasonEnabled)
+                        FeedbackReasonInputField(
+                          title: '아쉬웠던 점이 있다면 알려줘.',
+                          example: '예) 질문만 계속해서 대화가 이어지지 않았어.',
+                          text: answers.ratingReason,
+                          onChanged: controller.setRatingReason,
+                          maxLength: FeedbackInputLimits.ratingReasonMaxLength,
+                        ),
+                      RequiredFeedbackQuestion(
+                        title: numbered(
+                          '${withConjunctiveParticle(characterName)} 또 통화하고 싶어?',
+                        ),
+                        child: FeedbackChoiceGroup<RevisitIntention>(
+                          values: RevisitIntention.values,
+                          labelOf: (intention) => intention.label,
+                          selectedValues: {?answers.revisitIntention},
+                          onTap: controller.setRevisitIntention,
+                          columnCount: _choiceColumnCount,
+                        ),
+                      ),
+                      if (previousCallRecallRequired)
+                        RequiredFeedbackQuestion(
+                          title: numbered(
+                            '${withSubjectParticle(characterName)} 지난 대화를 기억했어?',
+                          ),
+                          hint: '(단일 선택)',
+                          child: FeedbackChoiceGroup<PreviousCallRecall>(
+                            values: PreviousCallRecall.values,
+                            labelOf: (recall) => recall.label,
+                            selectedValues: {?answers.previousCallRecall},
+                            onTap: controller.setPreviousCallRecall,
+                            columnCount: _choiceColumnCount,
+                          ),
+                        ),
+                      RequiredFeedbackQuestion(
+                        title: numbered('어색했던 순간이 있었어?'),
+                        hint: '(복수 선택)',
+                        child: FeedbackChoiceGroup<AwkwardMoment>(
+                          values: AwkwardMoment.values,
+                          labelOf: (moment) => moment.label,
+                          selectedValues: answers.awkwardMoments,
+                          onTap: controller.toggleAwkwardMoment,
+                          columnCount: _choiceColumnCount,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
               padding: const EdgeInsets.fromLTRB(
                 horizontalMargin,
-                AppLayout.requiredSheetContentTopInset,
+                AppSpacing.space12,
                 horizontalMargin,
-                AppSpacing.space20,
+                AppSpacing.space10,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpacing.space20,
-                children: [
-                  const RequiredFeedbackSheetHeader(),
-                  RequiredFeedbackQuestion(
-                    title: numbered('오늘 통화, 마음에 들었어?'),
-                    child: FeedbackStarRating(
-                      value: answers.rating,
-                      onChanged: controller.setRating,
-                    ),
-                  ),
-                  if (answers.isRatingReasonEnabled)
-                    FeedbackReasonInputField(
-                      title: '아쉬웠던 점이 있다면 알려줘.',
-                      example: '예) 질문만 계속해서 대화가 이어지지 않았어.',
-                      text: answers.ratingReason,
-                      onChanged: controller.setRatingReason,
-                      maxLength: FeedbackInputLimits.ratingReasonMaxLength,
-                    ),
-                  RequiredFeedbackQuestion(
-                    title: numbered(
-                      '${withConjunctiveParticle(characterName)} 또 통화하고 싶어?',
-                    ),
-                    child: FeedbackChoiceGroup<RevisitIntention>(
-                      values: RevisitIntention.values,
-                      labelOf: (intention) => intention.label,
-                      selectedValues: {?answers.revisitIntention},
-                      onTap: controller.setRevisitIntention,
-                      columnCount: _choiceColumnCount,
-                    ),
-                  ),
-                  if (previousCallRecallRequired)
-                    RequiredFeedbackQuestion(
-                      title: numbered(
-                        '${withSubjectParticle(characterName)} 지난 대화를 기억했어?',
-                      ),
-                      hint: '(단일 선택)',
-                      child: FeedbackChoiceGroup<PreviousCallRecall>(
-                        values: PreviousCallRecall.values,
-                        labelOf: (recall) => recall.label,
-                        selectedValues: {?answers.previousCallRecall},
-                        onTap: controller.setPreviousCallRecall,
-                        columnCount: _choiceColumnCount,
-                      ),
-                    ),
-                  RequiredFeedbackQuestion(
-                    title: numbered('어색했던 순간이 있었어?'),
-                    hint: '(복수 선택)',
-                    child: FeedbackChoiceGroup<AwkwardMoment>(
-                      values: AwkwardMoment.values,
-                      labelOf: (moment) => moment.label,
-                      selectedValues: answers.awkwardMoments,
-                      onTap: controller.toggleAwkwardMoment,
-                      columnCount: _choiceColumnCount,
-                    ),
-                  ),
-                ],
+              child: PrimaryFilledButton(
+                label: '의견 보내기',
+                onPressed: canSubmit
+                    ? () => unawaited(_submit(context, ref))
+                    : null,
+                isLoading: state.isRequestInProgress,
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              horizontalMargin,
-              AppSpacing.space12,
-              horizontalMargin,
-              AppSpacing.space10,
-            ),
-            child: PrimaryFilledButton(
-              label: '의견 보내기',
-              onPressed: canSubmit
-                  ? () => unawaited(_submit(context, ref))
-                  : null,
-              isLoading: state.isRequestInProgress,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -583,6 +583,58 @@ void main() {
       );
     });
 
+    testWidgets(
+      'requiredSheet_keyboardKeepsSubmitButtonAboveAndTapOutsideUnfocuses',
+      (tester) async {
+        const keyboardHeight = 300.0;
+        const viewportHeight = 852.0;
+        tester.view.viewInsets = const FakeViewPadding(bottom: keyboardHeight);
+        addTearDown(tester.view.resetViewInsets);
+        await _pumpClosing(
+          tester,
+          FakeFeedbackRepository(status: _firstCallStatus),
+          viewport: const ViewportCase(
+            width: 393,
+            height: viewportHeight,
+            textScale: 1.0,
+          ),
+        );
+        await _tapOpinionButton(tester);
+        final stars = find.descendant(
+          of: find.byType(FeedbackStarRating),
+          matching: find.byType(GestureDetector),
+        );
+        await _scrollToAndTap(tester, stars.at(1));
+
+        await tester.tap(find.byType(EditableText));
+        await tester.pump();
+
+        expect(
+          tester
+              .getBottomLeft(find.widgetWithText(PrimaryFilledButton, '의견 보내기'))
+              .dy,
+          lessThanOrEqualTo(viewportHeight - keyboardHeight),
+        );
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .focusNode
+              .hasFocus,
+          isTrue,
+        );
+
+        await _scrollToAndTap(tester, find.text('오늘 통화는 어땠어?'));
+
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .focusNode
+              .hasFocus,
+          isFalse,
+        );
+      },
+    );
+
     testWidgets('requiredSheet_laterCallShowsFourQuestions', (tester) async {
       await _pumpClosing(
         tester,
