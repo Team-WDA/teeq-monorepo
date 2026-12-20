@@ -6,7 +6,8 @@ import 'package:teeq/features/feedback/domain/start_reason.dart';
 
 const _otherQuestions = [
   DetailedFeedbackQuestion.timing,
-  DetailedFeedbackQuestion.personaFit,
+  DetailedFeedbackQuestion.toneFit,
+  DetailedFeedbackQuestion.attitudeFit,
   DetailedFeedbackQuestion.empathyTrust,
   DetailedFeedbackQuestion.personalComfort,
   DetailedFeedbackQuestion.storageComfort,
@@ -207,6 +208,23 @@ void main() {
     );
   });
 
+  test('isComplete_requiresBothToneFitAndAttitudeFit', () {
+    var answers = const DetailedFeedbackAnswers.empty();
+    for (final question in _otherQuestions) {
+      if (question != DetailedFeedbackQuestion.attitudeFit) {
+        answers = answers.withScore(question, 4);
+      }
+    }
+    answers = answers
+        .withScore(DetailedFeedbackQuestion.memory, 3)
+        .toggleStartReason(StartReason.needToTalk);
+    expect(answers.isComplete, isFalse);
+    expect(
+      answers.withScore(DetailedFeedbackQuestion.attitudeFit, 4).isComplete,
+      isTrue,
+    );
+  });
+
   test('toSubmission_nullWhenIncomplete', () {
     expect(const DetailedFeedbackAnswers.empty().toSubmission(), isNull);
   });
@@ -215,7 +233,7 @@ void main() {
     final submission = _withScoresExceptMemory()
         .withScore(DetailedFeedbackQuestion.memory, 3)
         .withReason(DetailedFeedbackQuestion.timing, '  좋았어요  ')
-        .withReason(DetailedFeedbackQuestion.personaFit, '   ')
+        .withReason(DetailedFeedbackQuestion.toneFit, '   ')
         .withFreeText('   ')
         .toggleStartReason(StartReason.wantToConfide)
         .toggleStartReason(StartReason.needToTalk)
@@ -227,7 +245,7 @@ void main() {
       StartReason.needToTalk,
       StartReason.wantToConfide,
     ]);
-    expect(submission.scores.length, 6);
+    expect(submission.scores.length, 7);
   });
 
   test('toSubmission_omitsMemoryFieldsWhenNotApplicable', () {

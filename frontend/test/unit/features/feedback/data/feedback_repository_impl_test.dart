@@ -122,6 +122,7 @@ void main() {
 
     final request = adapter.requestsTo(_requiredPath).single;
     expect(request.method, 'POST');
+    expect(_bodyOf(request).containsKey('personaFitScore'), isFalse);
     expect(_bodyOf(request), {
       'rating': 4,
       'revisitIntention': 'YES',
@@ -191,7 +192,8 @@ void main() {
       const DetailedFeedbackSubmission(
         scores: {
           DetailedFeedbackQuestion.timing: 4,
-          DetailedFeedbackQuestion.personaFit: 5,
+          DetailedFeedbackQuestion.toneFit: 5,
+          DetailedFeedbackQuestion.attitudeFit: 3,
           DetailedFeedbackQuestion.memory: 3,
           DetailedFeedbackQuestion.empathyTrust: 2,
           DetailedFeedbackQuestion.personalComfort: 1,
@@ -212,7 +214,8 @@ void main() {
     expect(_bodyOf(request), {
       'timingScore': 4,
       'timingReason': '타이밍 이유',
-      'personaFitScore': 5,
+      'toneFitScore': 5,
+      'attitudeFitScore': 3,
       'memoryScore': 3,
       'memoryReason': '기억 이유',
       'memoryNotApplicable': false,
@@ -233,7 +236,8 @@ void main() {
       const DetailedFeedbackSubmission(
         scores: {
           DetailedFeedbackQuestion.timing: 4,
-          DetailedFeedbackQuestion.personaFit: 5,
+          DetailedFeedbackQuestion.toneFit: 5,
+          DetailedFeedbackQuestion.attitudeFit: 3,
           DetailedFeedbackQuestion.empathyTrust: 2,
           DetailedFeedbackQuestion.personalComfort: 1,
           DetailedFeedbackQuestion.storageComfort: 4,
