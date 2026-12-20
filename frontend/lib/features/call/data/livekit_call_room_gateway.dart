@@ -160,9 +160,10 @@ final class LiveKitCallRoomGateway implements CallRoomGateway {
       return;
     }
     unawaited(
-      localParticipant.setAttributes(_participantAttributes).catchError((
-        Object error,
-      ) {
+      // 동기 예외도 같은 경로로 잡히도록 `Future.sync`로 감싼다.
+      Future<void>.sync(
+        () => localParticipant.setAttributes(_participantAttributes),
+      ).catchError((Object error) {
         _logger.log(
           '참가자 attributes 전달 실패: ${error.runtimeType}',
           name: _logName,
