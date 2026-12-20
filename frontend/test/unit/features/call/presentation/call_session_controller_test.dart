@@ -24,7 +24,10 @@ import 'package:teeq/features/call/data/platform_call_proximity_screen.dart';
 import 'package:teeq/features/call/data/platform_call_vibrator.dart';
 import 'package:teeq/features/call/domain/call_destination.dart';
 import 'package:teeq/features/call/domain/call_event_message.dart';
+import 'package:teeq/features/call/domain/call_continuity.dart';
 import 'package:teeq/features/call/domain/call_limit_kind.dart';
+import 'package:teeq/features/call/domain/call_mode.dart';
+import 'package:teeq/features/call/domain/call_reason.dart';
 import 'package:teeq/features/call/domain/call_phase.dart';
 import 'package:teeq/features/call/domain/call_room_event.dart';
 import 'package:teeq/features/call/domain/call_room_gateway.dart';
@@ -2304,6 +2307,324 @@ void main() {
         repository: repository,
         gateway: FakeCallRoomGateway(connectError: StateError('x')),
       );
+    });
+  });
+
+  group('준비된 통화로 받기와 선택값 전달', () {
+    const fullSelection = CallSelection(
+      mode: CallMode.counsel,
+      reason: CallReason.worry,
+      continuity: CallContinuity.continuePrevious,
+    );
+    const fullAttributes = {
+      'call_mode': 'COUNSEL',
+      'call_reason': 'WORRY',
+      'call_continuity': 'CONTINUE',
+    };
+
+    /// 질문을 거쳐 울리는 화면까지 간다.
+    void prepareWithQuestions(_Harness harness) {
+      harness.controller.prepareCall(CallIntroChoice.checkQuestions);
+      harness.flush();
+      harness.controller.completeQuestions(fullSelection);
+    }
+
+    test('answer within 50 seconds reuses the prepared call without a new '
+        'request', () {
+      _runWithHarness((harness) {
+        harness.prepareCallNow();
+        harness.elapse(const Duration(seconds: 30));
+        harness.controller.answer();
+        harness.flush();
+
+        expect(harness.repository.startCallCount, 1);
+        expect(harness.gateway.connectCount, 1);
+      });
+    });
+
+    test('answer at 49.9 seconds reuses the prepared call', () {
+      _runWithHarness((harness) {
+        harness.prepareCallNow();
+        harness.elapse(const Duration(milliseconds: 49900));
+        harness.controller.answer();
+        harness.flush();
+
+        expect(harness.repository.startCallCount, 1);
+        expect(harness.repository.cancelledCallSessionIds, isEmpty);
+      });
+    });
+
+    test('answer at 50 seconds recreates only after the cancel completes', () {
+      final repository = FakeCallRepository(startInfo: _startInfo);
+      _runWithHarness((harness) {
+        harness.prepareCallNow();
+        harness.elapse(const Duration(seconds: 50));
+        final cancelGate = Completer<void>();
+        repository.cancelGate = cancelGate;
+
+        harness.controller.answer();
+        harness.flush();
+        expect(harness.phase, isA<CallStarting>());
+        expect(repository.operations, ['startCall', 'cancelCall']);
+
+        cancelGate.complete();
+        harness.flush();
+
+        expect(repository.operations, ['startCall', 'cancelCall', 'startCall']);
+        expect(harness.gateway.connectCount, 1);
+      }, repository: repository);
+    });
+
+    test('a failed cancel before recreating is ignored and the new call '
+        'proceeds', () {
+      final repository = FakeCallRepository(
+        startInfo: _startInfo,
+        cancelError: StateError('cancel failed'),
+      );
+      _runWithHarness((harness) {
+        harness.prepareCallNow();
+        harness.elapse(const Duration(seconds: 50));
+        harness.controller.answer();
+        harness.flush();
+
+        expect(repository.startCallCount, 2);
+        expect(harness.gateway.connectCount, 1);
+        expect(harness.errorHandler.handledErrors, isEmpty);
+      }, repository: repository);
+    });
+
+    test('the room connect carries only call_mode NONE for call-now', () {
+      _runWithHarness((harness) {
+        harness.answerAndJoinAgent();
+
+        expect(harness.gateway.connectParticipantAttributes.single, {
+          'call_mode': 'NONE',
+        });
+      });
+    });
+
+    test(
+      'the room connect carries all answered attributes after questions',
+      () {
+        _runWithHarness((harness) {
+          prepareWithQuestions(harness);
+          harness.controller.answer();
+          harness.flush();
+
+          expect(
+            harness.gateway.connectParticipantAttributes.single,
+            fullAttributes,
+          );
+        });
+      },
+    );
+
+    test('attribute delivery failure does not end the call', () {
+      _runWithHarness((harness) {
+        harness.gateway.participantAttributesError = StateError('attributes');
+        harness.answerAndJoinAgent();
+
+        expect(harness.phase, isA<CallInProgress>());
+        expect(harness.gateway.connectParticipantAttributes, isEmpty);
+      });
+    });
+
+    test('connection-failed retry after answering recreates the call and '
+        'reuses the selection and skips the intro', () {
+      final gateway = FakeCallRoomGateway(connectError: StateError('x'));
+      _runWithHarness((harness) {
+        prepareWithQuestions(harness);
+        harness.controller.answer();
+        harness.flush();
+        expect(harness.phase, isA<CallConnectionNotice>());
+
+        gateway.connectError = null;
+        harness.controller.retryConnection();
+        harness.flush();
+
+        expect(harness.repository.startCallCount, 2);
+        expect(harness.phase, isA<CallConnecting>());
+        expect(
+          harness.gateway.connectParticipantAttributes.single,
+          fullAttributes,
+        );
+      }, gateway: gateway);
+    });
+
+    test('creation-failed retry before answering repeats the same intro '
+        'choice', () {
+      _runWithHarness(
+        (harness) {
+          harness.controller.prepareCall(CallIntroChoice.checkQuestions);
+          harness.flush();
+          expect(
+            harness.phase,
+            _notice(
+              CallConnectionNoticeKind.connectionFailed,
+              callStarted: false,
+            ),
+          );
+
+          harness.repository.startError = null;
+          harness.controller.retryConnection();
+          harness.flush();
+
+          expect(harness.repository.startCallCount, 2);
+          expect(harness.phase, isA<CallQuestioning>());
+        },
+        repository: FakeCallRepository(
+          startInfo: _startInfo,
+          startError: _apiError(ErrorCode.callAlreadyInProgress),
+        ),
+      );
+    });
+
+    test('restart after the limit screen returns to the intro guide and clears '
+        'the selection', () {
+      _runWithHarness((harness) {
+        prepareWithQuestions(harness);
+        harness.controller.answer();
+        harness.flush();
+        harness.emit(const CallRoomAgentPresent());
+        harness.emit(
+          _eventData({
+            'type': 'CALL_LIMIT_REACHED',
+            'v': 1,
+            'limitKind': 'PER_CALL',
+          }),
+        );
+        harness.emit(
+          const CallRoomMetadataChanged('{"v":1,"end_reason":"limit_reached"}'),
+        );
+        harness.emit(
+          const CallRoomDisconnected(CallDisconnectCause.roomDeleted),
+        );
+        expect(harness.phase, isA<CallLimitReached>());
+
+        harness.controller.restartAfterLimitReached();
+        expect(harness.phase, isA<CallIntroGuide>());
+
+        harness.answer();
+        expect(harness.gateway.connectParticipantAttributes.last, {
+          'call_mode': 'NONE',
+        });
+      });
+    });
+
+    test('the connecting tone starts on answering', () {
+      _runWithHarness((harness) {
+        harness.answer();
+
+        expect(harness.soundPlayer.calls, contains(startsWith('connecting:')));
+      });
+    });
+
+    test('ending during the cancel wait after 50 seconds creates no call', () {
+      final repository = FakeCallRepository(startInfo: _startInfo);
+      _runWithHarness((harness) {
+        harness.prepareCallNow();
+        harness.elapse(const Duration(seconds: 50));
+        final cancelGate = Completer<void>();
+        repository.cancelGate = cancelGate;
+        harness.controller.answer();
+        harness.flush();
+
+        harness.controller.requestEnd();
+        harness.flush();
+        cancelGate.complete();
+        harness.flush();
+
+        expect(repository.startCallCount, 1);
+        expect(harness.phase, isA<CallFinished>());
+        expect(harness.gateway.connectCount, 0);
+      }, repository: repository);
+    });
+
+    test('mute toggled during the expired-call recreation is kept on '
+        'connect', () {
+      final repository = FakeCallRepository(startInfo: _startInfo);
+      _runWithHarness((harness) {
+        harness.prepareCallNow();
+        harness.elapse(const Duration(seconds: 50));
+        final cancelGate = Completer<void>();
+        repository.cancelGate = cancelGate;
+        harness.controller.answer();
+        harness.flush();
+
+        harness.controller.toggleMute();
+        harness.flush();
+        cancelGate.complete();
+        harness.flush();
+
+        expect(harness.gateway.connectMutedArguments.last, isTrue);
+      }, repository: repository);
+    });
+
+    test('a connection-failed retry within 50 seconds does not reuse the '
+        'cancelled call', () {
+      _runWithHarness((harness) {
+        harness.answer();
+        expect(harness.phase, isA<CallConnectionNotice>());
+
+        harness.controller.retryConnection();
+        harness.flush();
+
+        expect(harness.repository.startCallCount, 2);
+        expect(harness.repository.cancelledCallSessionIds, [_callSessionId]);
+      }, gateway: FakeCallRoomGateway(connectError: StateError('x')));
+    });
+
+    test('a failed recreation after answering retries without returning to '
+        'the questions', () {
+      _runWithHarness((harness) {
+        prepareWithQuestions(harness);
+        harness.elapse(const Duration(seconds: 50));
+        harness.repository.startError = _apiError(
+          ErrorCode.callAlreadyInProgress,
+        );
+        harness.controller.answer();
+        harness.flush();
+        expect(
+          harness.phase,
+          _notice(
+            CallConnectionNoticeKind.connectionFailed,
+            callStarted: false,
+          ),
+        );
+
+        harness.repository.startError = null;
+        harness.controller.retryConnection();
+        harness.flush();
+
+        expect(harness.phase, isA<CallConnecting>());
+        expect(
+          harness.gateway.connectParticipantAttributes.single,
+          fullAttributes,
+        );
+      });
+    });
+
+    test('the timeout-card retry resends the same attributes', () {
+      _runWithHarness((harness) {
+        prepareWithQuestions(harness);
+        harness.controller.answer();
+        harness.flush();
+        harness.elapse(const Duration(seconds: 60));
+        expect(
+          harness.phase,
+          _notice(
+            CallConnectionNoticeKind.connectionTimeout,
+            callStarted: false,
+          ),
+        );
+
+        harness.controller.retryConnection();
+        harness.flush();
+
+        final recorded = harness.gateway.connectParticipantAttributes;
+        expect(recorded, hasLength(2));
+        expect(recorded[1], recorded[0]);
+      });
     });
   });
 }

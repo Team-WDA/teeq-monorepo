@@ -14,7 +14,7 @@ class FakeCallRoomGateway implements CallRoomGateway {
 
   /// 지정하면 [connect]가 이 오류를 던진다.
   /// 연결 중 취소는 `CallRoomConnectionCancelledException()`을 넣어 흉내 낸다.
-  final Object? connectError;
+  Object? connectError;
 
   final bool reconnectResult;
 
@@ -99,7 +99,8 @@ class FakeCallRoomGateway implements CallRoomGateway {
 
   /// 실제 구현처럼 새 방 접속 직후 비어 있지 않으면 보관한 attributes를 보낸 것으로 기록한다.
   void _recordParticipantAttributes() {
-    if (_participantAttributes.isNotEmpty) {
+    if (participantAttributesError == null &&
+        _participantAttributes.isNotEmpty) {
       connectParticipantAttributes.add(_participantAttributes);
     }
   }

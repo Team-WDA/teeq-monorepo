@@ -29,6 +29,7 @@ import 'package:teeq/features/call/domain/call_selection.dart';
 import 'package:teeq/features/call/domain/call_start_failure.dart';
 import 'package:teeq/features/call/domain/call_start_info.dart';
 import 'package:teeq/features/call/domain/call_termination.dart';
+import 'package:teeq/features/call/domain/call_timing.dart';
 import 'package:teeq/features/call/presentation/call_session_analytics.dart';
 import 'package:teeq/features/call/presentation/call_session_audio_feedback.dart';
 import 'package:teeq/features/call/presentation/call_session_timers.dart';
@@ -55,6 +56,7 @@ class CallSessionController extends _$CallSessionController {
   late CallSessionTimers _timers;
   late CallSessionAnalytics _analytics;
   late DateTime Function() _clock;
+  late CallTiming _timing;
 
   /// 통화 시도마다(시작·종료) 늘어난다. 늦게 끝난 비동기 작업이 새 상태를 건드리지 않게 구분한다.
   int _attempt = 0;
@@ -74,11 +76,9 @@ class CallSessionController extends _$CallSessionController {
   CallSelection? _selection;
 
   /// 안내 창에서 마지막으로 고른 버튼. 생성 단계 실패를 재시도할 때 같은 선택을 반복한다.
-  // ignore: unused_field
   CallIntroChoice? _lastIntroChoice;
 
   /// 받기를 한 번이라도 했는지 여부.
-  // ignore: unused_field
   bool _hasAnswered = false;
 
   /// 워커가 한 번이라도 보였는지 여부. true면 통화가 시작된 것으로 본다.
@@ -105,7 +105,8 @@ class CallSessionController extends _$CallSessionController {
   CallPhase build() {
     _gateway = ref.watch(callRoomGatewayProvider);
     _keepAlive = ref.watch(callKeepAliveProvider);
-    _timers = CallSessionTimers(ref.watch(callTimingProvider));
+    _timing = ref.watch(callTimingProvider);
+    _timers = CallSessionTimers(_timing);
     _clock = ref.watch(callClockProvider);
     _analytics = CallSessionAnalytics(
       gateway: ref.watch(analyticsGatewayProvider),
@@ -390,8 +391,17 @@ class CallSessionController extends _$CallSessionController {
           if (!ref.mounted || !identical(state, current)) {
             return;
           }
-          // 이미 시작된 통화였다면 새 세션이 생기고, 이전 세션의 피드백은 홈 안전망이 연다.
-          await _startCall();
+          if (_hasAnswered) {
+            // 이미 시작된 통화였다면 새 세션이 생기고, 이전 세션의 피드백은 홈 안전망이 연다.
+            await _startCall();
+          } else {
+            // 받기 전 생성 단계 실패는 안내 창의 같은 선택을 다시 한다.
+            final introChoice = _lastIntroChoice;
+            if (introChoice != null) {
+              state = const CallIntroGuide();
+              await prepareCall(introChoice);
+            }
+          }
         } finally {
           _isRetryingFailedConnection = false;
         }
@@ -482,10 +492,31 @@ class CallSessionController extends _$CallSessionController {
   /// 통화 시작 API 호출은 [_createCall]이 맡는다. 미리 만든 통화가 있으면 그대로 접속하고,
   /// 없으면 새로 만든 뒤 방 연결 → 마이크 켜기·수화기 출력 → 워커 대기.
   Future<void> _startCall() async {
-    final attempt = _preparedCall == null ? _beginAttempt() : _attempt;
+    final preparedCall = _preparedCall;
+    final isExpired =
+        preparedCall != null &&
+        _clock().difference(preparedCall.requestedAt) >=
+            _timing.preparedCallMaxAge;
+    // 취소를 기다리는 사이 끝나거나 다른 시도가 시작됐는지 알 수 있게 await 전에 잡아 둔다.
+    var attempt = preparedCall == null ? _beginAttempt() : _attempt;
     state = CallStarting(isMuted: _isMuted, isSpeakerOn: _isSpeakerOn);
-    final prepared =
-        _preparedCall ?? await _createCall(attempt, const CallRinging());
+    if (isExpired) {
+      // 만료된 통화는 취소가 끝난 뒤에 새로 만든다(활성 세션이 남아 409가 되지 않게).
+      final abandonedCallSessionId = _takeAbandonedCallSessionId();
+      if (abandonedCallSessionId != null) {
+        await _cancelCallQuietly(
+          ref.read(callRepositoryProvider),
+          abandonedCallSessionId,
+        );
+      }
+      if (_isStale(attempt) || state is! CallStarting) {
+        return;
+      }
+      attempt = _beginAttempt(keepControls: true);
+    }
+    final prepared = isExpired || preparedCall == null
+        ? await _createCall(attempt, const CallRinging())
+        : preparedCall;
     if (prepared == null) {
       return;
     }
@@ -574,7 +605,8 @@ class CallSessionController extends _$CallSessionController {
   }
 
   /// 새 통화 시도를 시작하며 이전 통화의 값을 비운다.
-  int _beginAttempt() {
+  /// [keepControls]가 true면 사용자가 이미 고른 음소거·스피커 값은 유지한다(받은 뒤의 내부 재생성).
+  int _beginAttempt({bool keepControls = false}) {
     _attempt += 1;
     _analytics.startAttempt();
     _timers.cancelAll();
@@ -586,8 +618,10 @@ class CallSessionController extends _$CallSessionController {
     _receivedLimitKind = null;
     _isEndingSoonShown = false;
     _isEndingSoonVisible = false;
-    _isMuted = false;
-    _isSpeakerOn = false;
+    if (!keepControls) {
+      _isMuted = false;
+      _isSpeakerOn = false;
+    }
     return _attempt;
   }
 
