@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-18T09:31:48Z",
-    "currentVersion": "0.52.0",
+    "lastUpdated": "2026-12-20T08:30:48Z",
+    "currentVersion": "0.53.0",
     "projectTypes": [
       "spring",
       "flutter"
     ],
-    "totalReleases": 68
+    "totalReleases": 69
   },
   "releases": [
+    {
+      "version": "0.53.0",
+      "project_types": [
+        "spring",
+        "flutter"
+      ],
+      "date": "2026-12-20",
+      "pr_number": null,
+      "raw_summary": "## [0.53.0]\n\n### ✨ 기능\n- 어색했던 순간 선택지 추가, 별점 이유, 말투와 태도 분리 (#132)",
+      "parsed_changes": {
+        "기능": {
+          "title": "✨ 기능",
+          "items": [
+            "어색했던 순간 선택지 추가, 별점 이유, 말투와 태도 분리 (#132)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.52.0",
       "project_types": [
