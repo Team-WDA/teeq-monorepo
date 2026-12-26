@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-20T14:16:42Z",
-    "currentVersion": "0.54.0",
+    "lastUpdated": "2026-12-26T14:01:46Z",
+    "currentVersion": "0.54.1",
     "projectTypes": [
       "spring",
       "flutter"
     ],
-    "totalReleases": 71
+    "totalReleases": 72
   },
   "releases": [
+    {
+      "version": "0.54.1",
+      "project_types": [
+        "spring",
+        "flutter"
+      ],
+      "date": "2026-12-26",
+      "pr_number": null,
+      "raw_summary": "## [0.54.1]\n\n### 🐛 수정\n- 통화 전 질문 모달 앱 변경 롤백 (#137)\n\n### 📝 문서\n- 이슈 작업 완료 시 보고서 작성 후 이슈를 닫는 규칙 추가",
+      "parsed_changes": {
+        "수정": {
+          "title": "🐛 수정",
+          "items": [
+            "통화 전 질문 모달 앱 변경 롤백 (#137)"
+          ]
+        },
+        "문서": {
+          "title": "📝 문서",
+          "items": [
+            "이슈 작업 완료 시 보고서 작성 후 이슈를 닫는 규칙 추가"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.54.0",
       "project_types": [
