@@ -115,8 +115,6 @@ class _Harness {
   }
 
   void answer() {
-    controller.prepareCall(CallIntroChoice.callNow);
-    flush();
     controller.answer();
     flush();
   }
@@ -251,7 +249,7 @@ void main() {
       _runWithHarness(
         (harness) {
           harness.answer();
-          expect(harness.phase, isA<CallIntroGuide>());
+          expect(harness.phase, isA<CallRinging>());
           harness.controller.rejectIncomingCall();
           harness.flush();
 
@@ -275,7 +273,7 @@ void main() {
 
           expect(harness.callEnds, [
             allOf(
-              _callEnd('permission', 'permission_denied'),
+              _callEnd('permission', 'permission_denied', callSessionId: ''),
               containsPair('muted', 0),
             ),
           ]);
@@ -438,47 +436,16 @@ void main() {
       });
     });
 
-    test('통화를 미리 만드는 요청 중에 나가면 ringing/user_left_ringing이다', () {
+    test('시작 요청 중에 끝내면 starting/user_left_waiting이다', () {
       _runWithHarness((harness) {
         harness.repository.startGate = Completer<void>();
-        harness.controller.prepareCall(CallIntroChoice.callNow);
-        harness.flush();
-        expect(harness.phase, isA<CallPreparing>());
-        harness.controller.rejectIncomingCall();
-        harness.flush();
-
-        expect(harness.callEnds, [
-          _callEnd('ringing', 'user_left_ringing', callSessionId: ''),
-        ]);
-      });
-    });
-  });
-
-  group('call_end 받기 전 이탈', () {
-    test('leaving from questioning reports call_end ringing user_left_ringing '
-        'once', () {
-      _runWithHarness((harness) {
-        harness.controller.prepareCall(CallIntroChoice.checkQuestions);
-        harness.flush();
-        expect(harness.phase, isA<CallQuestioning>());
-
-        harness.controller.rejectIncomingCall();
-        harness.controller.rejectIncomingCall();
-        harness.flush();
-
-        expect(harness.callEnds, [_callEnd('ringing', 'user_left_ringing')]);
-      });
-    });
-
-    test('leaving from the intro guide reports call_end once with an empty '
-        'session id', () {
-      _runWithHarness((harness) {
-        harness.controller.rejectIncomingCall();
-        harness.controller.rejectIncomingCall();
+        harness.answer();
+        expect(harness.phase, isA<CallStarting>());
+        harness.controller.requestEnd();
         harness.flush();
 
         expect(harness.callEnds, [
-          _callEnd('ringing', 'user_left_ringing', callSessionId: ''),
+          _callEnd('starting', 'user_left_waiting', callSessionId: ''),
         ]);
       });
     });
@@ -634,12 +601,11 @@ void main() {
         ..route = CallAudioRoute.earpiece;
       _runWithHarness(
         (harness) {
-          harness.gateway.connectGate = Completer<void>();
+          harness.repository.startGate = Completer<void>();
           harness.answer();
-          expect(harness.phase, isA<CallStarting>());
           harness.controller.toggleSpeaker();
           harness.flush();
-          harness.gateway.connectGate?.complete();
+          harness.repository.startGate?.complete();
           harness.flush();
           expect(harness.phase, isA<CallConnecting>());
 
@@ -662,7 +628,7 @@ void main() {
     test('안내 카드 없는 시작 실패 뒤 다시 받으면 그 실패를 먼저 보낸다', () {
       _runWithHarness((harness) {
         harness.answer();
-        expect(harness.phase, isA<CallIntroGuide>());
+        expect(harness.phase, isA<CallRinging>());
 
         harness.answerAndJoinAgent();
         harness.controller.confirmEnd();

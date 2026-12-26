@@ -30,7 +30,6 @@ import 'package:teeq/features/call/domain/call_room_event.dart';
 import 'package:teeq/features/call/domain/call_start_info.dart';
 import 'package:teeq/features/call/domain/call_termination.dart';
 import 'package:teeq/features/call/presentation/call_screen.dart';
-import 'package:teeq/features/call/presentation/call_session_controller.dart';
 import 'package:teeq/features/call/presentation/call_timing_provider.dart';
 import 'package:teeq/features/call/presentation/widgets/call_back_arrow_button.dart';
 import 'package:teeq/features/call/presentation/widgets/call_controls_bar.dart';
@@ -97,11 +96,9 @@ class _CallScreenHarness {
     required this.gateway,
     required this.errorHandler,
     required this.router,
-    required this.container,
   });
 
   final WidgetTester tester;
-  final ProviderContainer container;
   final GoRouter router;
   final FakeCallRoomGateway gateway;
   final _RecordingErrorHandler errorHandler;
@@ -137,17 +134,6 @@ class _CallScreenHarness {
     await tester.pump();
   }
 
-  /// 안내 창에서 "바로 통화"를 골라 통화를 미리 만들고 울리는 화면까지 간다.
-  Future<void> prepareCallNow() async {
-    unawaited(
-      container
-          .read(callSessionControllerProvider.notifier)
-          .prepareCall(CallIntroChoice.callNow),
-    );
-    await tester.pump();
-    await tester.pump();
-  }
-
   Future<void> tapText(String text) async {
     await tester.tap(find.text(text));
     await tester.pump();
@@ -166,8 +152,6 @@ Future<_CallScreenHarness> _pumpCallScreen(
   FakeCallRepository? repository,
   FakeCallRoomGateway? gateway,
   FakeAppPermissionGateway? permissionGateway,
-  bool startAtRinging = true,
-  HomeSummary summary = _summary,
   ViewportCase viewport = const ViewportCase(
     width: 393,
     height: 852,
@@ -201,7 +185,7 @@ Future<_CallScreenHarness> _pumpCallScreen(
       callClockProvider.overrideWithValue(() => harness.now),
       errorHandlerProvider.overrideWithValue(errorHandler),
       homeRepositoryProvider.overrideWithValue(
-        FakeHomeRepository(summary: summary),
+        FakeHomeRepository(summary: _summary),
       ),
       currentMemberControllerProvider.overrideWith(
         () => FakeCurrentMemberController(_member),
@@ -231,7 +215,6 @@ Future<_CallScreenHarness> _pumpCallScreen(
     gateway: roomGateway,
     errorHandler: errorHandler,
     router: router,
-    container: container,
   );
   await pumpAtViewport(
     tester,
@@ -244,9 +227,6 @@ Future<_CallScreenHarness> _pumpCallScreen(
   // 홈에서 통화 화면을 여는 실제 흐름처럼 push한다.
   router.push(AppRoutes.call);
   await tester.pumpAndSettle();
-  if (startAtRinging) {
-    await harness.prepareCallNow();
-  }
   return harness;
 }
 
@@ -277,114 +257,6 @@ class _HeldLimitStatusCallRepository extends FakeCallRepository {
 }
 
 void main() {
-  group('통화 전 안내 창과 질문', () {
-    testWidgets(
-      'the back arrow is tappable above the intro guide and leaves home',
-      (tester) async {
-        final harness = await _pumpCallScreen(tester, startAtRinging: false);
-        expect(find.text('통화 전에 잠깐!'), findsOneWidget);
-
-        await tester.tap(find.byType(CallBackArrowButton));
-        await tester.pumpAndSettle();
-
-        expect(find.text(_homeText), findsOneWidget);
-        await harness.tearDownScreen();
-      },
-    );
-
-    testWidgets('no slide-to-answer while the guide is shown', (tester) async {
-      final harness = await _pumpCallScreen(tester, startAtRinging: false);
-
-      expect(find.text(_slideLabel), findsNothing);
-      await harness.tearDownScreen();
-    });
-
-    testWidgets(
-      'back from question 1 returns to the intro guide without a new startCall',
-      (tester) async {
-        final repository = FakeCallRepository(startInfo: _startInfo);
-        final harness = await _pumpCallScreen(
-          tester,
-          repository: repository,
-          startAtRinging: false,
-        );
-
-        await harness.tapText('질문 확인할래');
-        expect(find.text('왜 전화했어?'), findsOneWidget);
-        expect(repository.startCallCount, 1);
-
-        await tester.tap(find.byType(CallBackArrowButton));
-        await tester.pumpAndSettle();
-        expect(find.text('통화 전에 잠깐!'), findsOneWidget);
-
-        await harness.tapText('질문 확인할래');
-        expect(find.text('왜 전화했어?'), findsOneWidget);
-        expect(find.text('1/2'), findsOneWidget);
-        expect(repository.startCallCount, 1);
-        await harness.tearDownScreen();
-      },
-    );
-
-    testWidgets('back from question 2 returns to question 1', (tester) async {
-      final harness = await _pumpCallScreen(tester, startAtRinging: false);
-      await harness.tapText('질문 확인할래');
-      await harness.tapText('외로워서');
-      expect(find.text('오늘 뭐 하고 싶어?'), findsOneWidget);
-
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-
-      expect(find.text('왜 전화했어?'), findsOneWidget);
-      expect(find.text(_homeText), findsNothing);
-      await harness.tearDownScreen();
-    });
-
-    testWidgets('completing the questions shows the slide-to-answer', (
-      tester,
-    ) async {
-      final harness = await _pumpCallScreen(tester, startAtRinging: false);
-      await harness.tapText('질문 확인할래');
-      await harness.tapText('외로워서');
-      await harness.tapText('무서운 이야기해줘');
-
-      expect(find.text(_slideLabel), findsOneWidget);
-      expect(find.text('오늘 뭐 하고 싶어?'), findsNothing);
-      await harness.tearDownScreen();
-    });
-
-    testWidgets('chat with a previous call asks question 3 before the slide', (
-      tester,
-    ) async {
-      final harness = await _pumpCallScreen(
-        tester,
-        startAtRinging: false,
-        summary: _summary.copyWith(hasPreviousCall: true),
-      );
-      await harness.tapText('질문 확인할래');
-      await harness.tapText('외로워서');
-      await harness.tapText('그냥 평소처럼 수다 떨래');
-
-      expect(find.text('지난번 얘기 이어서 할까?'), findsOneWidget);
-      expect(find.text(_slideLabel), findsNothing);
-
-      await harness.tapText('이어서 대화하기');
-
-      expect(find.text(_slideLabel), findsOneWidget);
-      await harness.tearDownScreen();
-    });
-
-    testWidgets('call now goes straight to the slide-to-answer', (
-      tester,
-    ) async {
-      final harness = await _pumpCallScreen(tester, startAtRinging: false);
-
-      await harness.tapText('바로 통화할래');
-
-      expect(find.text(_slideLabel), findsOneWidget);
-      await harness.tearDownScreen();
-    });
-  });
-
   testWidgets('울리는 중에는 슬라이더가 보이고 뒤로가기는 거절로 홈에 간다', (tester) async {
     final harness = await _pumpCallScreen(tester);
 
@@ -529,7 +401,7 @@ void main() {
         ),
       ),
     );
-    // 통화 생성은 안내 창 선택(미리 만들기) 단계에서 일어나므로 밀지 않아도 한도 화면이 뜬다.
+    await harness.slideToAnswer();
 
     expect(find.text('오늘 통화 시간이 다 됐어'), findsOneWidget);
     expect(find.text('홈으로 돌아가기'), findsOneWidget);
@@ -668,8 +540,6 @@ void main() {
       expect(repository.startCallCount, 1);
 
       await harness.tapText('다시 통화하기');
-      // 한도 화면에서 돌아오면 안내 창이므로, 통화를 다시 미리 만들어 울리는 화면으로 간다.
-      await harness.prepareCallNow();
 
       expect(find.text(_slideLabel), findsOneWidget);
       expect(find.text('TeeQ'), findsOneWidget);
@@ -713,8 +583,7 @@ void main() {
 
     expect(find.text(_slideLabel), findsOneWidget);
     expect(harness.errorHandler.handledErrors, hasLength(1));
-    // 통화는 받기 전에 미리 만들어 두었으므로 받기 실패와 상관없이 한 번 만들어져 있다.
-    expect(repository.startCallCount, 1);
+    expect(repository.startCallCount, 0);
 
     // 손잡이가 끝에 남아 있으면 처음 자리에서 시작한 끌기가 손잡이에 닿지 않는다.
     await harness.slideToAnswer();

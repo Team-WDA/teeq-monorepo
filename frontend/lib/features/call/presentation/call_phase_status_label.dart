@@ -3,11 +3,7 @@ import 'package:teeq/features/call/domain/call_phase.dart';
 
 /// 통화 화면 상단 캐릭터 이름 위에 놓는 단계별 상태 문구(시안 문구 그대로).
 String callPhaseStatusLabel(CallPhase phase) => switch (phase) {
-  CallIntroGuide() ||
-  CallPreparing() ||
-  CallQuestioning() ||
-  CallRinging() ||
-  CallRequestingPermission() => 'TeeQ',
+  CallRinging() || CallRequestingPermission() => 'TeeQ',
   CallPermissionRequired() => '연결 실패',
   CallStarting() || CallConnecting() => '연결중',
   CallInProgress(:final isReconnectNoticeVisible, :final elapsed) =>
