@@ -25,11 +25,9 @@ import 'package:teeq/features/call/domain/call_phase.dart';
 import 'package:teeq/features/call/domain/call_repository.dart';
 import 'package:teeq/features/call/domain/call_room_event.dart';
 import 'package:teeq/features/call/domain/call_room_gateway.dart';
-import 'package:teeq/features/call/domain/call_selection.dart';
 import 'package:teeq/features/call/domain/call_start_failure.dart';
 import 'package:teeq/features/call/domain/call_start_info.dart';
 import 'package:teeq/features/call/domain/call_termination.dart';
-import 'package:teeq/features/call/domain/call_timing.dart';
 import 'package:teeq/features/call/presentation/call_session_analytics.dart';
 import 'package:teeq/features/call/presentation/call_session_audio_feedback.dart';
 import 'package:teeq/features/call/presentation/call_session_timers.dart';
@@ -38,13 +36,7 @@ import 'package:teeq/features/home/presentation/home_summary_provider.dart';
 
 part 'call_session_controller.g.dart';
 
-/// 안내 창에서 고른 버튼. 질문을 거칠지 바로 통화할지 정한다.
-enum CallIntroChoice { checkQuestions, callNow }
-
-/// 미리 만들어 보관 중인 통화와 그 생성 요청을 보낸 시각.
-typedef _PreparedCall = ({CallStartInfo startInfo, DateTime requestedAt});
-
-/// 통화 화면 하나의 상태 머신. 통화 전 안내 창에서 시작해 [CallFinished]로 끝나며,
+/// 통화 화면 하나의 상태 머신. 울리는 화면에서 시작해 [CallFinished]로 끝나며,
 /// 화면 이동은 하지 않고 [CallFinished.destination]만 정한다.
 @riverpod
 class CallSessionController extends _$CallSessionController {
@@ -56,7 +48,6 @@ class CallSessionController extends _$CallSessionController {
   late CallSessionTimers _timers;
   late CallSessionAnalytics _analytics;
   late DateTime Function() _clock;
-  late CallTiming _timing;
 
   /// 통화 시도마다(시작·종료) 늘어난다. 늦게 끝난 비동기 작업이 새 상태를 건드리지 않게 구분한다.
   int _attempt = 0;
@@ -67,19 +58,6 @@ class CallSessionController extends _$CallSessionController {
   bool _isKeepAliveActive = false;
 
   String? _callSessionId;
-
-  /// 미리 만든 통화. 받을 때 접속에 쓰면 비우고, 취소할 세션을 가져갈 때도 함께 비운다.
-  /// 재시도·재생성에서 살아남아야 해서 [_beginAttempt]가 지우지 않는다.
-  _PreparedCall? _preparedCall;
-
-  /// 질문에서 고른 값. 없으면 선택 없이 시작한 통화로 본다.
-  CallSelection? _selection;
-
-  /// 안내 창에서 마지막으로 고른 버튼. 생성 단계 실패를 재시도할 때 같은 선택을 반복한다.
-  CallIntroChoice? _lastIntroChoice;
-
-  /// 받기를 한 번이라도 했는지 여부.
-  bool _hasAnswered = false;
 
   /// 워커가 한 번이라도 보였는지 여부. true면 통화가 시작된 것으로 본다.
   bool _callStarted = false;
@@ -105,8 +83,7 @@ class CallSessionController extends _$CallSessionController {
   CallPhase build() {
     _gateway = ref.watch(callRoomGatewayProvider);
     _keepAlive = ref.watch(callKeepAliveProvider);
-    _timing = ref.watch(callTimingProvider);
-    _timers = CallSessionTimers(_timing);
+    _timers = CallSessionTimers(ref.watch(callTimingProvider));
     _clock = ref.watch(callClockProvider);
     _analytics = CallSessionAnalytics(
       gateway: ref.watch(analyticsGatewayProvider),
@@ -123,13 +100,7 @@ class CallSessionController extends _$CallSessionController {
       readPhase: () => state,
       isMounted: () => ref.mounted,
     );
-    // 컨트롤러가 정리돼도 취소가 나가도록 저장소를 미리 잡아 둔다.
-    final repository = ref.read(callRepositoryProvider);
     ref.onDispose(() {
-      final abandonedCallSessionId = _takeAbandonedCallSessionId();
-      if (abandonedCallSessionId != null) {
-        unawaited(_cancelCallQuietly(repository, abandonedCallSessionId));
-      }
       unawaited(subscription.cancel());
       _timers.cancelAll();
       _stopKeepAlive();
@@ -137,7 +108,7 @@ class CallSessionController extends _$CallSessionController {
       audioFeedback.dispose();
     });
     listenSelf(audioFeedback.syncPhase);
-    return const CallIntroGuide();
+    return const CallRinging();
   }
 
   /// 앱이 백그라운드로 가면 울리는 중의 벨소리·진동을 멈춘다.
@@ -146,50 +117,11 @@ class CallSessionController extends _$CallSessionController {
   /// 백그라운드에서 멈춘 벨소리·진동을 아직 울리는 중일 때만 다시 시작한다.
   void handleAppResumed() => _audioFeedback.handleAppResumed();
 
-  /// 안내 창의 버튼. 통화를 아직 만들지 않았으면 만들고, 선택에 따라 질문 또는 울리는 화면으로 간다.
-  /// 이미 미리 만든 통화가 있으면 다시 만들지 않는다.
-  Future<void> prepareCall(CallIntroChoice choice) async {
-    if (state is! CallIntroGuide) {
-      return;
-    }
-    _lastIntroChoice = choice;
-    if (_preparedCall == null) {
-      final attempt = _beginAttempt();
-      state = const CallPreparing();
-      if (await _createCall(attempt, const CallIntroGuide()) == null) {
-        return;
-      }
-    }
-    state = switch (choice) {
-      CallIntroChoice.checkQuestions => const CallQuestioning(),
-      CallIntroChoice.callNow => const CallRinging(),
-    };
-  }
-
-  /// 질문 답을 저장하고 울리는 화면으로 간다.
-  void completeQuestions(CallSelection selection) {
-    if (state is! CallQuestioning) {
-      return;
-    }
-    _selection = selection;
-    state = const CallRinging();
-  }
-
-  /// 질문에서 안내 창으로 돌아간다. 미리 만든 통화는 유지하고 고른 값만 지운다.
-  void returnToIntroGuide() {
-    if (state is! CallQuestioning) {
-      return;
-    }
-    _selection = null;
-    state = const CallIntroGuide();
-  }
-
   /// 밀어서 통화하기 완료. 여러 번 불려도 한 번만 진행한다.
   Future<void> answer() async {
     if (state is! CallRinging) {
       return;
     }
-    _hasAnswered = true;
     state = const CallRequestingPermission();
     try {
       await _checkPermissionThenStart();
@@ -202,14 +134,10 @@ class CallSessionController extends _$CallSessionController {
     }
   }
 
-  /// 받기 전 단계(안내 창·질문·울리는 화면)의 이탈과 권한 카드의 "나중에 하기".
-  /// 통화를 시작하지 않고 홈으로 끝내며, 미리 만든 통화가 있으면 취소한다.
+  /// 울리는 화면 거절과 권한 카드의 "나중에 하기". 통화를 시작하지 않고 홈으로 끝낸다.
   void rejectIncomingCall() {
     final current = state;
-    if (current is CallIntroGuide ||
-        current is CallPreparing ||
-        current is CallQuestioning ||
-        current is CallRinging) {
+    if (current is CallRinging) {
       _analytics.reportEnd(
         phase: CallEndPhase.ringing,
         cause: _analytics.hasStartFailed
@@ -226,7 +154,6 @@ class CallSessionController extends _$CallSessionController {
     } else {
       return;
     }
-    _cancelAbandonedCall();
     _finish(const CallDestinationHome());
   }
 
@@ -397,17 +324,8 @@ class CallSessionController extends _$CallSessionController {
           if (!ref.mounted || !identical(state, current)) {
             return;
           }
-          if (_hasAnswered) {
-            // 이미 시작된 통화였다면 새 세션이 생기고, 이전 세션의 피드백은 홈 안전망이 연다.
-            await _startCall();
-          } else {
-            // 받기 전 생성 단계 실패는 안내 창의 같은 선택을 다시 한다.
-            final introChoice = _lastIntroChoice;
-            if (introChoice != null) {
-              state = const CallIntroGuide();
-              await prepareCall(introChoice);
-            }
-          }
+          // 이미 시작된 통화였다면 새 세션이 생기고, 이전 세션의 피드백은 홈 안전망이 연다.
+          await _startCall();
         } finally {
           _isRetryingFailedConnection = false;
         }
@@ -447,7 +365,7 @@ class CallSessionController extends _$CallSessionController {
     }
   }
 
-  /// 한도 화면의 "다시 통화하기". 이전 통화 값을 모두 비우고 안내 창으로 돌아간다.
+  /// 한도 화면의 "다시 통화하기". 이전 통화 값을 모두 비우고 울리는 화면으로 돌아간다.
   /// 게이트웨이와 이벤트 구독은 그대로 다시 쓴다(새 연결은 [answer]가 만든다).
   void restartAfterLimitReached() {
     if (state is! CallLimitReached) {
@@ -455,11 +373,7 @@ class CallSessionController extends _$CallSessionController {
     }
     // 한도 화면은 항상 `_stopAttempt`로 들어와 포그라운드 유지가 이미 멈춰 있다.
     _beginAttempt();
-    _preparedCall = null;
-    _selection = null;
-    _lastIntroChoice = null;
-    _hasAnswered = false;
-    state = const CallIntroGuide();
+    state = const CallRinging();
   }
 
   Future<void> _checkPermissionThenStart() async {
@@ -495,39 +409,28 @@ class CallSessionController extends _$CallSessionController {
     );
   }
 
-  /// 통화 시작 API 호출은 [_createCall]이 맡는다. 미리 만든 통화가 있으면 그대로 접속하고,
-  /// 없으면 새로 만든 뒤 방 연결 → 마이크 켜기·수화기 출력 → 워커 대기.
+  /// 통화 시작 API → 방 연결 → 마이크 켜기·수화기 출력 → 워커 대기.
   Future<void> _startCall() async {
-    final preparedCall = _preparedCall;
-    final isExpired =
-        preparedCall != null &&
-        _clock().difference(preparedCall.requestedAt) >=
-            _timing.preparedCallMaxAge;
-    // 취소를 기다리는 사이 끝나거나 다른 시도가 시작됐는지 알 수 있게 await 전에 잡아 둔다.
-    var attempt = preparedCall == null ? _beginAttempt() : _attempt;
+    final attempt = _beginAttempt();
     state = CallStarting(isMuted: _isMuted, isSpeakerOn: _isSpeakerOn);
-    if (isExpired) {
-      // 만료된 통화는 취소가 끝난 뒤에 새로 만든다(활성 세션이 남아 409가 되지 않게).
-      final abandonedCallSessionId = _takeAbandonedCallSessionId();
-      if (abandonedCallSessionId != null) {
-        await _cancelCallQuietly(
-          ref.read(callRepositoryProvider),
-          abandonedCallSessionId,
-        );
+    // 컨트롤러가 정리돼도 취소가 끝나도록 await 전에 저장소를 잡아 둔다.
+    final repository = ref.read(callRepositoryProvider);
+    final CallStartInfo startInfo;
+    try {
+      startInfo = await repository.startCall();
+    } on Object catch (error) {
+      if (!_isStale(attempt)) {
+        _showStartFailure(error);
       }
-      if (_isStale(attempt) || state is! CallStarting) {
-        return;
-      }
-      attempt = _beginAttempt(keepControls: true);
-    }
-    final prepared = isExpired || preparedCall == null
-        ? await _createCall(attempt, const CallRinging())
-        : preparedCall;
-    if (prepared == null) {
       return;
     }
-    _preparedCall = null;
-    final startInfo = prepared.startInfo;
+    if (_isStale(attempt)) {
+      // 응답이 늦게 와 쓰이지 못한 세션이므로 항상 취소 대상이다.
+      unawaited(_cancelCallQuietly(repository, startInfo.callSessionId));
+      return;
+    }
+    _callSessionId = startInfo.callSessionId;
+    _analytics.setCallSessionId(startInfo.callSessionId);
     var isRoomConnected = false;
     final isMutedAtConnect = _isMuted;
     try {
@@ -535,8 +438,6 @@ class CallSessionController extends _$CallSessionController {
         serverUrl: startInfo.serverUrl,
         accessToken: startInfo.accessToken,
         isMicrophoneMuted: isMutedAtConnect,
-        participantAttributes: (_selection ?? CallSelection.none)
-            .toParticipantAttributes(),
       );
       isRoomConnected = true;
       await _applyControlsAfterConnect(isMutedAtConnect: isMutedAtConnect);
@@ -561,34 +462,6 @@ class CallSessionController extends _$CallSessionController {
     }
   }
 
-  /// 통화 시작 API를 호출해 미리 만든 통화로 보관한다. 실패는 여기서 화면에 반영하고 null을 돌려준다.
-  /// 응답이 늦게 와 쓰이지 못한 세션은 취소한다. [unknownErrorPhase]는 알 수 없는 오류 때 돌아갈 단계다.
-  Future<_PreparedCall?> _createCall(
-    int attempt,
-    CallPhase unknownErrorPhase,
-  ) async {
-    // 컨트롤러가 정리돼도 취소가 끝나도록 await 전에 저장소를 잡아 둔다.
-    final repository = ref.read(callRepositoryProvider);
-    final requestedAt = _clock();
-    final CallStartInfo startInfo;
-    try {
-      startInfo = await repository.startCall();
-    } on Object catch (error) {
-      if (!_isStale(attempt)) {
-        _showStartFailure(error, unknownErrorPhase);
-      }
-      return null;
-    }
-    if (_isStale(attempt)) {
-      // 응답이 늦게 와 쓰이지 못한 세션이므로 항상 취소 대상이다.
-      unawaited(_cancelCallQuietly(repository, startInfo.callSessionId));
-      return null;
-    }
-    _callSessionId = startInfo.callSessionId;
-    _analytics.setCallSessionId(startInfo.callSessionId);
-    return _preparedCall = (startInfo: startInfo, requestedAt: requestedAt);
-  }
-
   /// 연결하는 동안·적용하는 동안(아직 시작 요청 중이라 방에 보내지 않은) 사용자가 고른
   /// 음소거·스피커 값을 방에 적용한다. 적용하는 사이 값이 또 바뀌면 같아질 때까지 다시 적용한다.
   Future<void> _applyControlsAfterConnect({
@@ -611,8 +484,7 @@ class CallSessionController extends _$CallSessionController {
   }
 
   /// 새 통화 시도를 시작하며 이전 통화의 값을 비운다.
-  /// [keepControls]가 true면 사용자가 이미 고른 음소거·스피커 값은 유지한다(받은 뒤의 내부 재생성).
-  int _beginAttempt({bool keepControls = false}) {
+  int _beginAttempt() {
     _attempt += 1;
     _analytics.startAttempt();
     _timers.cancelAll();
@@ -624,16 +496,14 @@ class CallSessionController extends _$CallSessionController {
     _receivedLimitKind = null;
     _isEndingSoonShown = false;
     _isEndingSoonVisible = false;
-    if (!keepControls) {
-      _isMuted = false;
-      _isSpeakerOn = false;
-    }
+    _isMuted = false;
+    _isSpeakerOn = false;
     return _attempt;
   }
 
   bool _isStale(int attempt) => !ref.mounted || attempt != _attempt;
 
-  void _showStartFailure(Object error, CallPhase unknownErrorPhase) {
+  void _showStartFailure(Object error) {
     switch (mapCallStartError(error)) {
       case CallStartDailyLimitExceeded():
         _reportEndWith(CallEndPhase.starting, CallEndCause.limitReached);
@@ -657,7 +527,7 @@ class CallSessionController extends _$CallSessionController {
       case null:
         _analytics.markStartFailed();
         ref.read(errorHandlerProvider).handle(error);
-        state = unknownErrorPhase;
+        state = const CallRinging();
     }
   }
 
@@ -862,7 +732,6 @@ class CallSessionController extends _$CallSessionController {
       return null;
     }
     _callSessionId = null;
-    _preparedCall = null;
     return callSessionId;
   }
 

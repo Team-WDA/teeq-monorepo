@@ -13,21 +13,6 @@ sealed class CallPhase {
   const CallPhase();
 }
 
-/// 통화 전 안내 창. 아직 통화를 만들지 않았다.
-final class CallIntroGuide extends CallPhase {
-  const CallIntroGuide();
-}
-
-/// 안내 창의 선택에 따라 통화를 미리 만드는 요청 중.
-final class CallPreparing extends CallPhase {
-  const CallPreparing();
-}
-
-/// 통화 전 질문에 답하는 중.
-final class CallQuestioning extends CallPhase {
-  const CallQuestioning();
-}
-
 /// 발신 중 화면.
 final class CallRinging extends CallPhase {
   const CallRinging();

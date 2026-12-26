@@ -19,7 +19,7 @@ class FakeCallRepository implements CallRepository {
   final CallStartInfo? startInfo;
 
   /// 지정하면 [startCall]이 이 오류를 던진다.
-  Object? startError;
+  final Object? startError;
 
   final CallLimitStatus? limitStatus;
 

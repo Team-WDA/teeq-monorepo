@@ -14,7 +14,7 @@ class FakeCallRoomGateway implements CallRoomGateway {
 
   /// 지정하면 [connect]가 이 오류를 던진다.
   /// 연결 중 취소는 `CallRoomConnectionCancelledException()`을 넣어 흉내 낸다.
-  Object? connectError;
+  final Object? connectError;
 
   final bool reconnectResult;
 
@@ -40,15 +40,6 @@ class FakeCallRoomGateway implements CallRoomGateway {
   /// [connect]가 받은 초기 음소거 값.
   final List<bool> connectMutedArguments = <bool>[];
 
-  /// 접속·재접속마다 보낸 참가자 attributes 기록.
-  final List<Map<String, String>> connectParticipantAttributes =
-      <Map<String, String>>[];
-
-  /// 지정하면 접속은 성공하되 attributes 전달 실패를 흉내 낸다(통화는 계속된다).
-  Object? participantAttributesError;
-
-  Map<String, String> _participantAttributes = const {};
-
   /// 지정하면 [connect]가 이 게이트가 완료될 때까지 기다린다(연결 지연 재현용).
   Completer<void>? connectGate;
   final List<bool> microphoneMutedCalls = <bool>[];
@@ -68,10 +59,8 @@ class FakeCallRoomGateway implements CallRoomGateway {
     required String serverUrl,
     required String accessToken,
     bool isMicrophoneMuted = false,
-    Map<String, String> participantAttributes = const {},
   }) async {
     connectCount += 1;
-    _participantAttributes = participantAttributes;
     connectMutedArguments.add(isMicrophoneMuted);
     operations.add('connect');
     await connectGate?.future;
@@ -80,7 +69,6 @@ class FakeCallRoomGateway implements CallRoomGateway {
     if (failure != null) {
       throw failure;
     }
-    _recordParticipantAttributes();
     emit(CallRoomConnected(isAgentPresent: agentPresentOnConnect));
     if (agentPresentOnConnect) {
       emit(const CallRoomAgentPresent());
@@ -91,18 +79,9 @@ class FakeCallRoomGateway implements CallRoomGateway {
   Future<bool> reconnectWithLatestToken() async {
     reconnectCount += 1;
     if (reconnectResult) {
-      _recordParticipantAttributes();
       emit(CallRoomConnected(isAgentPresent: agentPresentOnConnect));
     }
     return reconnectResult;
-  }
-
-  /// 실제 구현처럼 새 방 접속 직후 비어 있지 않으면 보관한 attributes를 보낸 것으로 기록한다.
-  void _recordParticipantAttributes() {
-    if (participantAttributesError == null &&
-        _participantAttributes.isNotEmpty) {
-      connectParticipantAttributes.add(_participantAttributes);
-    }
   }
 
   @override
