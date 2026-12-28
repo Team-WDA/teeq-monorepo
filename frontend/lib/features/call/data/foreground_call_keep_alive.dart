@@ -109,13 +109,13 @@ final class ForegroundCallKeepAlive implements CallKeepAlive {
       iosNotificationOptions: const IOSNotificationOptions(
         showNotification: false,
       ),
-      // 앱 작업이 사라지면 서비스도 함께 끝내고(잔존 알림 방지), 시스템이 죽인 서비스를
-      // 다시 띄우거나 부팅 시 자동 시작하지 않는다. 화면 유지는 wakelock이 맡는다.
+      // 시스템이 죽인 서비스를 다시 띄우거나 부팅 시 자동 시작하지 않는다. 화면 유지는 wakelock이 맡는다.
+      // 앱 작업이 사라질 때 서비스를 끝내는 설정은 AndroidManifest의 `android:stopWithTask`에 둔다.
+      // 여기의 `stopWithTask` 옵션은 홈으로 나가기만 해도 서비스를 꺼 마이크가 끊기므로 쓰지 않는다.
       foregroundTaskOptions: ForegroundTaskOptions(
         eventAction: ForegroundTaskEventAction.nothing(),
         allowWakeLock: false,
         allowAutoRestart: false,
-        stopWithTask: true,
       ),
     );
     // init이 끝난 뒤에만 표시해 실패하면 다음 start에서 다시 시도한다.
