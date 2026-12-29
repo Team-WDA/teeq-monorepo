@@ -6,6 +6,7 @@ abstract final class AppRoutes {
   static const String signup = '/signup';
   static const String signupNickname = '/signup/nickname';
   static const String signupCompletion = '/signup-completion';
+  static const String existingMemberConsent = '/existing-member-consent';
   static const String onboarding = '/onboarding';
   static const String onboardingQuestions = '/onboarding/questions';
   static const String onboardingGenerating = '/onboarding/generating';
@@ -18,6 +19,7 @@ abstract final class AppRoutes {
   static const String passwordChangeCompletion = '/my-page/password/completion';
   static const String serviceTerms = '/my-page/service-terms';
   static const String privacyPolicy = '/my-page/privacy-policy';
+  static const String externalAiTransfer = '/my-page/external-ai-transfer';
   static const String bugReport = '/my-page/bug-report';
   static const String error = '/error';
   static const String updateRequired = '/update-required';

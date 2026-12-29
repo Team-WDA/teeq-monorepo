@@ -117,6 +117,26 @@ void main() {
     expect(find.textContaining('SQL'), findsNothing);
   });
 
+  testWidgets('handleOnCurrentScreen은 네트워크·서버 오류도 화면을 유지한 채 토스트로 알린다', (
+    tester,
+  ) async {
+    final container = await _pumpApp(tester);
+
+    for (final error in [
+      const NetworkException(NetworkFailureKind.timeout),
+      _api(ErrorCode.internalServerError, status: 500),
+    ]) {
+      container.read(errorHandlerProvider).handleOnCurrentScreen(error);
+      await tester.pump();
+
+      expect(container.read(toastControllerProvider), error.userMessage);
+      expect(find.byType(ErrorScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+    }
+
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('이미 /error면 기존 retryLocation을 유지한다', (tester) async {
     // 홈(/)이 아닌 위치에서 시작해야 기본값(/)으로 되돌아가는 버그를 잡아낼 수 있다.
     final container = await _pumpApp(tester, status: AuthStatus.signedOut);

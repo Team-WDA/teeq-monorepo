@@ -74,6 +74,24 @@ void main() {
     expect((article6.blocks[2] as LegalTable).title, 'ElevenLabs');
   });
 
+  test('external AI transfer asset matches the source document', () async {
+    final document = await loader.load(LegalDocumentType.externalAiTransfer);
+
+    expect(document.version, 'v2.0');
+    expect(document.announcementDate, '2026.12.14');
+    expect(document.effectiveDate, '2026.12.21');
+    expect(document.articles.map((article) => article.title), [
+      '1. 왜 보내나요',
+      '2. 받는 곳과 보내는 데이터',
+      '3. 동의와 철회',
+    ]);
+    expect(_paragraphCount(document), 8);
+    expect(
+      (document.articles[1].blocks[2] as LegalParagraph).text,
+      '③ ElevenLabs: AI 답변 텍스트 → 음성으로 변환',
+    );
+  });
+
   test('propagates asset load failure', () {
     final missing = LegalDocumentLoader(_EmptyAssetBundle());
 

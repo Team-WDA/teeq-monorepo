@@ -1,7 +1,8 @@
 /// 앱에서 보여 주는 약관 문서의 종류.
 enum LegalDocumentType {
   serviceTerms('서비스 이용약관'),
-  privacyPolicy('개인정보 처리방침');
+  privacyPolicy('개인정보 처리방침'),
+  externalAiTransfer('외부 AI 데이터 전송 안내');
 
   const LegalDocumentType(this.title);
 

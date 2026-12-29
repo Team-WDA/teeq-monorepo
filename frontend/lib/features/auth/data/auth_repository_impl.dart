@@ -4,9 +4,13 @@ import 'package:teeq/core/auth/member.dart';
 import 'package:teeq/core/auth/sign_in_result.dart';
 import 'package:teeq/core/network/dio_client.dart';
 import 'package:teeq/features/auth/data/dto/auth_response_dto.dart';
+import 'package:teeq/features/auth/data/dto/consent_status_response_dto.dart';
+import 'package:teeq/features/auth/data/dto/consent_type_json.dart';
 import 'package:teeq/features/auth/data/dto/member_response_dto.dart';
 import 'package:teeq/features/auth/data/dto/nickname_availability_response_dto.dart';
 import 'package:teeq/features/auth/domain/auth_repository.dart';
+import 'package:teeq/features/auth/domain/consent_agreement.dart';
+import 'package:teeq/features/auth/domain/consent_type.dart';
 import 'package:teeq/features/auth/domain/profile_image_file.dart';
 
 part 'auth_repository_impl.g.dart';
@@ -14,6 +18,8 @@ part 'auth_repository_impl.g.dart';
 /// [Dio]로 인증·회원 API를 호출하는 구현. 오류는 [ApiErrorInterceptor]가 변환한 채로 전달한다.
 final class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl(this._dio);
+
+  static const _consentsPath = '/api/members/me/consents';
 
   final Dio _dio;
 
@@ -30,16 +36,17 @@ final class AuthRepositoryImpl implements AuthRepository {
   Future<SignInResult> signUp({
     required String credential,
     required String nickname,
-    required bool serviceTermsAgreed,
-    required bool privacyPolicyAgreed,
+    required List<ConsentAgreement> consents,
   }) async {
+    final agreedTypes = {for (final consent in consents) consent.type};
     final response = await _dio.post<Map<String, dynamic>>(
       '/api/auth/signup',
       data: {
         'credential': credential,
         'nickname': nickname,
-        'serviceTermsAgreed': serviceTermsAgreed,
-        'privacyPolicyAgreed': privacyPolicyAgreed,
+        'serviceTermsAgreed': agreedTypes.contains(ConsentType.serviceTerms),
+        'privacyPolicyAgreed': agreedTypes.contains(ConsentType.privacyPolicy),
+        'consents': _consentsToJson(consents),
       },
     );
     return AuthResponseDto.fromJson(response.data!).toSignInResult();
@@ -69,6 +76,35 @@ final class AuthRepositoryImpl implements AuthRepository {
     final response = await _dio.get<Map<String, dynamic>>('/api/members/me');
     return MemberResponseDto.fromJson(response.data!).toMember();
   }
+
+  @override
+  Future<Set<ConsentType>> fetchMissingConsentTypes() async {
+    final response = await _dio.get<Map<String, dynamic>>(_consentsPath);
+    return ConsentStatusResponseDto.fromJson(response.data!)
+        .toMissingConsentTypes();
+  }
+
+  @override
+  Future<Set<ConsentType>> agreeToConsents(
+    List<ConsentAgreement> consents,
+  ) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      _consentsPath,
+      data: {'consents': _consentsToJson(consents)},
+    );
+    return ConsentStatusResponseDto.fromJson(response.data!)
+        .toMissingConsentTypes();
+  }
+
+  /// 문서가 없는 항목은 버전을 보내면 서버가 거절하므로 키를 뺀다.
+  List<Map<String, String>> _consentsToJson(List<ConsentAgreement> consents) =>
+      [
+        for (final consent in consents)
+          {
+            'consentType': consentTypeToJson(consent.type),
+            'documentVersion': ?consent.documentVersion,
+          },
+      ];
 
   @override
   Future<Member> changeNickname({required String nickname}) async {

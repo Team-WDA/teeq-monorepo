@@ -10,6 +10,8 @@ import 'package:teeq/core/error/app_exception.dart';
 import 'package:teeq/core/error/error_code.dart';
 import 'package:teeq/core/network/dio_client.dart';
 import 'package:teeq/features/auth/data/auth_repository_impl.dart';
+import 'package:teeq/features/auth/domain/consent_agreement.dart';
+import 'package:teeq/features/auth/domain/consent_type.dart';
 import 'package:teeq/features/auth/domain/auth_repository.dart';
 import 'package:teeq/features/auth/domain/profile_image_file.dart';
 
@@ -74,8 +76,24 @@ void main() {
     final result = await repository.signUp(
       credential: 'firebase-token',
       nickname: '티큐',
-      serviceTermsAgreed: true,
-      privacyPolicyAgreed: true,
+      consents: const [
+        ConsentAgreement(
+          type: ConsentType.ageOverFourteen,
+          documentVersion: null,
+        ),
+        ConsentAgreement(
+          type: ConsentType.serviceTerms,
+          documentVersion: 'v2.0',
+        ),
+        ConsentAgreement(
+          type: ConsentType.privacyPolicy,
+          documentVersion: 'v2.1',
+        ),
+        ConsentAgreement(
+          type: ConsentType.externalAiTransfer,
+          documentVersion: 'v2.0',
+        ),
+      ],
     );
 
     final request = adapter.requestsTo('/api/auth/signup').single;
@@ -85,6 +103,12 @@ void main() {
       'nickname': '티큐',
       'serviceTermsAgreed': true,
       'privacyPolicyAgreed': true,
+      'consents': [
+        {'consentType': 'AGE_OVER_FOURTEEN'},
+        {'consentType': 'SERVICE_TERMS', 'documentVersion': 'v2.0'},
+        {'consentType': 'PRIVACY_POLICY', 'documentVersion': 'v2.1'},
+        {'consentType': 'EXTERNAL_AI_TRANSFER', 'documentVersion': 'v2.0'},
+      ],
     });
     expect(result.member.loginType, LoginType.google);
   });
@@ -213,5 +237,58 @@ void main() {
       final part = (request.data as FormData).files.single;
       expect(part.value.contentType.toString(), 'image/png');
     });
+  });
+
+  test('fetchMissingConsentTypes_getsStatusAndIgnoresUnknownTypes', () async {
+    final (:repository, :adapter) = _setUp();
+    adapter.on('/api/members/me/consents', [
+      ScriptedReply.json(200, {
+        'consentRequired': true,
+        'missingConsentTypes': [
+          'AGE_OVER_FOURTEEN',
+          'EXTERNAL_AI_TRANSFER',
+          'ADDED_LATER',
+        ],
+      }),
+    ]);
+
+    final missing = await repository.fetchMissingConsentTypes();
+
+    expect(adapter.requestsTo('/api/members/me/consents').single.method, 'GET');
+    expect(missing, {
+      ConsentType.ageOverFourteen,
+      ConsentType.externalAiTransfer,
+    });
+  });
+
+  test('agreeToConsents_postsConsentsAndReturnsRemaining', () async {
+    final (:repository, :adapter) = _setUp();
+    adapter.on('/api/members/me/consents', [
+      ScriptedReply.json(200, {
+        'consentRequired': false,
+        'missingConsentTypes': <String>[],
+      }),
+    ]);
+
+    final missing = await repository.agreeToConsents(const [
+      ConsentAgreement(
+        type: ConsentType.ageOverFourteen,
+        documentVersion: null,
+      ),
+      ConsentAgreement(
+        type: ConsentType.externalAiTransfer,
+        documentVersion: 'v2.0',
+      ),
+    ]);
+
+    final request = adapter.requestsTo('/api/members/me/consents').single;
+    expect(request.method, 'POST');
+    expect(request.data, {
+      'consents': [
+        {'consentType': 'AGE_OVER_FOURTEEN'},
+        {'consentType': 'EXTERNAL_AI_TRANSFER', 'documentVersion': 'v2.0'},
+      ],
+    });
+    expect(missing, isEmpty);
   });
 }

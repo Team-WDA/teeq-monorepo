@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +19,8 @@ import 'package:teeq/core/router/splash_minimum_display_controller.dart';
 import 'package:teeq/core/ui/button/app_back_button.dart';
 import 'package:teeq/features/auth/data/auth_repository_impl.dart';
 import 'package:teeq/features/auth/data/firebase_auth_credential_provider.dart';
+import 'package:teeq/features/auth/domain/consent_agreement.dart';
+import 'package:teeq/features/auth/domain/consent_type.dart';
 import 'package:teeq/features/auth/presentation/signup_completion_consent_screen.dart';
 import 'package:teeq/features/auth/presentation/signup_nickname_screen.dart';
 import 'package:teeq/features/auth/presentation/welcome_screen.dart';
@@ -47,6 +50,8 @@ Future<(FakeAuthRepository, FakeAuthCredentialProvider)> _pumpApp(
   WidgetTester tester, {
   Object? signUpError,
 }) async {
+  // 앞 테스트의 가짜 시간 안에서 끝난 문서 읽기를 재사용하면 완료되지 않으므로 비운다.
+  rootBundle.clear();
   final repository = FakeAuthRepository(
     signInResult: const SignInResult(
       tokens: AuthTokens(accessToken: 'access', refreshToken: 'refresh'),
@@ -109,8 +114,23 @@ void main() {
     expect(repository.signUpCount, 1);
     expect(repository.signUpRequest?.credential, 'latest-token');
     expect(repository.signUpRequest?.nickname, '티큐');
-    expect(repository.signUpRequest?.serviceTermsAgreed, isTrue);
-    expect(repository.signUpRequest?.privacyPolicyAgreed, isTrue);
+    // 버전은 앱에 들어 있는 문서의 값 그대로다.
+    expect(repository.signUpRequest?.consents, const [
+      ConsentAgreement(
+        type: ConsentType.ageOverFourteen,
+        documentVersion: null,
+      ),
+      ConsentAgreement(type: ConsentType.serviceTerms, documentVersion: 'v2.0'),
+      ConsentAgreement(
+        type: ConsentType.privacyPolicy,
+        documentVersion: 'v2.1',
+      ),
+      ConsentAgreement(
+        type: ConsentType.externalAiTransfer,
+        documentVersion: 'v2.0',
+      ),
+    ]);
+    expect(repository.fetchMissingConsentTypesCount, 0);
     expect(find.byType(OnboardingIntroductionScreen), findsOneWidget);
     expect(find.byType(SignupNicknameScreen), findsNothing);
     expect(find.byType(SignupCompletionConsentScreen), findsNothing);

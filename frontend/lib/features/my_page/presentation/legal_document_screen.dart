@@ -12,7 +12,7 @@ import 'package:teeq/features/my_page/presentation/widgets/legal_document_meta_h
 import 'package:teeq/features/my_page/presentation/widgets/legal_paragraph_text.dart';
 import 'package:teeq/features/my_page/presentation/widgets/legal_table_card.dart';
 
-/// 서비스 이용약관·개인정보 처리방침을 보여 주는 스크롤 화면. 종류는 [type]으로 고른다.
+/// 서비스 이용약관·개인정보 처리방침·외부 AI 데이터 전송 안내를 보여 주는 스크롤 화면. 종류는 [type]으로 고른다.
 class LegalDocumentScreen extends ConsumerWidget {
   const LegalDocumentScreen({super.key, required this.type});
 

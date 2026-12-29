@@ -15,9 +15,13 @@ import 'package:teeq/core/error/error_handler.dart';
 import 'package:teeq/core/router/app_routes.dart';
 import 'package:teeq/core/router/error_page_arguments.dart';
 import 'package:teeq/features/auth/domain/auth_flow.dart';
+import 'package:teeq/features/auth/domain/consent_type.dart';
 import 'package:teeq/features/auth/domain/profile_image_file.dart';
 import 'package:teeq/features/auth/domain/signup_draft.dart';
 import 'package:teeq/features/auth/presentation/auth_flow_provider.dart';
+import 'package:teeq/features/auth/presentation/email_signup_credentials_screen.dart';
+import 'package:teeq/features/auth/presentation/existing_member_consent_screen.dart';
+import 'package:teeq/features/auth/presentation/missing_consent_types_controller.dart';
 import 'package:teeq/features/auth/presentation/signup_completion_consent_screen.dart';
 import 'package:teeq/features/auth/presentation/signup_draft_controller.dart';
 import 'package:teeq/features/auth/presentation/signup_nickname_screen.dart';
@@ -139,8 +143,7 @@ AiCharacter _namedCharacter(String name) => AiCharacter(
 class _FixedSignupDraftController extends SignupDraftController {
   @override
   SignupDraft build() => SignupDraft.empty.copyWith(
-    isServiceTermsAgreed: true,
-    isPrivacyPolicyAgreed: true,
+    agreedConsentTypes: ConsentType.values.toSet(),
   );
 }
 
@@ -373,6 +376,20 @@ final Map<String, _ScreenBuilder> _screens = {
     LegalDocumentType.privacyPolicy,
     AppRoutes.privacyPolicy,
   ),
+  '외부 AI 데이터 전송 안내': () => _legalDocumentScreen(
+    LegalDocumentType.externalAiTransfer,
+    AppRoutes.externalAiTransfer,
+  ),
+  '이메일 가입': () =>
+      _hostPlain(_newContainer(), const EmailSignupCredentialsScreen()),
+  // 네 항목이 모두 빠진 회원이 가장 긴 내용이다.
+  '기존 회원 동의': () {
+    final container = _newContainer();
+    container
+        .read(missingConsentTypesControllerProvider.notifier)
+        .update(ConsentType.values.toSet());
+    return _hostPlain(container, const ExistingMemberConsentScreen());
+  },
   '온보딩 시작': () =>
       _hostPlain(_newContainer(), const OnboardingIntroductionScreen()),
   '질문(첫 질문)': () {
@@ -533,6 +550,9 @@ final Map<String, _ScreenFinder> _expectedScreens = {
   '닉네임 변경': () => find.byType(NicknameChangeScreen),
   '서비스 이용약관': () => find.byType(LegalDocumentScreen),
   '개인정보 처리방침': () => find.byType(LegalDocumentScreen),
+  '외부 AI 데이터 전송 안내': () => find.byType(LegalDocumentScreen),
+  '이메일 가입': () => find.byType(EmailSignupCredentialsScreen),
+  '기존 회원 동의': () => find.byType(ExistingMemberConsentScreen),
   '온보딩 시작': () => find.byType(OnboardingIntroductionScreen),
   '질문(첫 질문)': () => find.byType(OnboardingQuestionScreen),
   '질문(복수 선택 마지막 질문)': () => find.byType(OnboardingQuestionScreen),

@@ -5,9 +5,13 @@ import 'package:go_router/go_router.dart';
 import 'package:teeq/core/design/app_theme.dart';
 import 'package:teeq/core/router/app_routes.dart';
 import 'package:teeq/core/ui/button/primary_filled_button.dart';
+import 'package:teeq/core/ui/checkbox/rounded_square_checkbox.dart';
+import 'package:teeq/features/auth/domain/consent_type.dart';
 import 'package:teeq/features/auth/domain/signup_draft.dart';
 import 'package:teeq/features/auth/presentation/email_signup_credentials_screen.dart';
 import 'package:teeq/features/auth/presentation/signup_draft_controller.dart';
+
+import '../../../../support/viewport_cases.dart';
 
 late ProviderContainer _container;
 
@@ -75,6 +79,41 @@ void main() {
     expect(_nextButtonOnPressed(tester), isNotNull);
   });
 
+  testWidgets('유효한 입력이어도 네 항목을 모두 켜야 다음이 활성이다', (tester) async {
+    await _pumpScreen(tester);
+    await _enter(tester, 'a@b.co', 'Abcdef12');
+
+    for (var index = 1; index <= 4; index++) {
+      expect(_nextButtonOnPressed(tester), isNull);
+      final checkbox = find.byType(RoundedSquareCheckbox).at(index);
+      await tester.ensureVisible(checkbox);
+      await tester.tap(checkbox);
+      await tester.pump();
+    }
+
+    expect(_nextButtonOnPressed(tester), isNotNull);
+  });
+
+  for (final viewport in viewportCases) {
+    testWidgets('외부 AI 항목과 다음 버튼이 넘치지 않는다 ${viewport.label}', (tester) async {
+      await pumpAtViewport(
+        tester,
+        viewport,
+        UncontrolledProviderScope(
+          container: _container,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const EmailSignupCredentialsScreen(),
+          ),
+        ),
+      );
+
+      await tester.ensureVisible(find.text('[필수] 외부 AI 전송 동의'));
+      expect(find.text('다음').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('공백이 들어간 비밀번호면 다음이 비활성이다', (tester) async {
     await _pumpScreen(tester);
 
@@ -107,8 +146,12 @@ void main() {
         mode: SignupMode.emailSignup,
         email: 'a@b.co',
         password: 'Abcdef12',
-        isServiceTermsAgreed: true,
-        isPrivacyPolicyAgreed: true,
+        agreedConsentTypes: {
+          ConsentType.ageOverFourteen,
+          ConsentType.serviceTerms,
+          ConsentType.privacyPolicy,
+          ConsentType.externalAiTransfer,
+        },
       ),
     );
     expect(find.text('닉네임 스텁'), findsOneWidget);

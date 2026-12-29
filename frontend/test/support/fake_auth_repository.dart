@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:teeq/core/auth/member.dart';
 import 'package:teeq/core/auth/sign_in_result.dart';
 import 'package:teeq/features/auth/domain/auth_repository.dart';
+import 'package:teeq/features/auth/domain/consent_agreement.dart';
+import 'package:teeq/features/auth/domain/consent_type.dart';
 import 'package:teeq/features/auth/domain/profile_image_file.dart';
 
 /// 호출을 기록하고 미리 정한 결과 또는 오류를 돌려주는 테스트용 저장소.
@@ -20,7 +22,29 @@ class FakeAuthRepository implements AuthRepository {
     this.changeNicknameError,
     this.replaceProfileImageError,
     this.onDeleteAccount,
+    this.missingConsentTypes = const {},
+    this.fetchMissingConsentTypesError,
+    this.agreeToConsentsError,
   });
+
+  /// 서버에 동의 기록이 없는 항목. [agreeToConsents]가 성공하면 동의한 항목을 뺀다.
+  Set<ConsentType> missingConsentTypes;
+
+  /// 지정하면 [fetchMissingConsentTypes]가 이 오류를 던진다.
+  final Object? fetchMissingConsentTypesError;
+
+  /// 지정하면 [agreeToConsents]가 이 오류를 던진다.
+  Object? agreeToConsentsError;
+
+  /// 지정하면 [fetchMissingConsentTypes]가 이 게이트가 완료될 때까지 응답을 미룬다.
+  Completer<void>? fetchMissingConsentTypesGate;
+
+  /// 지정하면 [agreeToConsents]가 이 게이트가 완료될 때까지 응답을 미룬다.
+  Completer<void>? agreeToConsentsGate;
+
+  int fetchMissingConsentTypesCount = 0;
+  int agreeToConsentsCount = 0;
+  List<ConsentAgreement>? agreedConsents;
 
   final SignInResult? signInResult;
   final Member? member;
@@ -79,12 +103,7 @@ class FakeAuthRepository implements AuthRepository {
   String? checkedNickname;
   int changeNicknameCount = 0;
   String? loginCredential;
-  ({
-    String credential,
-    String nickname,
-    bool serviceTermsAgreed,
-    bool privacyPolicyAgreed,
-  })?
+  ({String credential, String nickname, List<ConsentAgreement> consents})?
   signUpRequest;
   String? changedNickname;
   ProfileImageFile? replacedProfileImage;
@@ -147,15 +166,13 @@ class FakeAuthRepository implements AuthRepository {
   Future<SignInResult> signUp({
     required String credential,
     required String nickname,
-    required bool serviceTermsAgreed,
-    required bool privacyPolicyAgreed,
+    required List<ConsentAgreement> consents,
   }) async {
     signUpCount++;
     signUpRequest = (
       credential: credential,
       nickname: nickname,
-      serviceTermsAgreed: serviceTermsAgreed,
-      privacyPolicyAgreed: privacyPolicyAgreed,
+      consents: consents,
     );
     final error = signUpError;
     if (error != null) {
@@ -185,5 +202,32 @@ class FakeAuthRepository implements AuthRepository {
       throw error;
     }
     return member!;
+  }
+
+  @override
+  Future<Set<ConsentType>> fetchMissingConsentTypes() async {
+    fetchMissingConsentTypesCount++;
+    await fetchMissingConsentTypesGate?.future;
+    final error = fetchMissingConsentTypesError;
+    if (error != null) {
+      throw error;
+    }
+    return missingConsentTypes;
+  }
+
+  @override
+  Future<Set<ConsentType>> agreeToConsents(
+    List<ConsentAgreement> consents,
+  ) async {
+    agreeToConsentsCount++;
+    agreedConsents = consents;
+    await agreeToConsentsGate?.future;
+    final error = agreeToConsentsError;
+    if (error != null) {
+      throw error;
+    }
+    return missingConsentTypes = missingConsentTypes.difference({
+      for (final consent in consents) consent.type,
+    });
   }
 }

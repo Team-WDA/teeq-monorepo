@@ -12,6 +12,7 @@ import 'package:teeq/core/router/app_routes.dart';
 import 'package:teeq/core/ui/button/primary_filled_button.dart';
 import 'package:teeq/core/ui/progress/button_loading_indicator.dart';
 import 'package:teeq/features/auth/domain/auth_flow.dart';
+import 'package:teeq/features/auth/domain/consent_type.dart';
 import 'package:teeq/features/auth/domain/signup_draft.dart';
 import 'package:teeq/features/auth/presentation/auth_flow_provider.dart';
 import 'package:teeq/features/auth/presentation/signup_draft_controller.dart';
@@ -46,8 +47,12 @@ class _FixedSignupDraftController extends SignupDraftController {
     mode: SignupMode.emailSignup,
     email: 'user@example.com',
     password: 'Abcdef12',
-    isServiceTermsAgreed: true,
-    isPrivacyPolicyAgreed: true,
+    agreedConsentTypes: {
+      ConsentType.ageOverFourteen,
+      ConsentType.serviceTerms,
+      ConsentType.privacyPolicy,
+      ConsentType.externalAiTransfer,
+    },
   );
 }
 

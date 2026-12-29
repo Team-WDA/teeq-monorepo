@@ -1,0 +1,30 @@
+{
+  "version": "v2.0",
+  "announcementDate": "2026.12.14",
+  "effectiveDate": "2026.12.21",
+  "articles": [
+    {
+      "title": "1. 왜 보내나요",
+      "blocks": [
+        { "type": "paragraph", "text": "TeeQ의 대화 상대는 사람이 아닌 AI입니다. 음성통화와 개인화를 제공하려면 아래 외부 업체에 데이터를 보내야 하며, 업체에 따라 해외에서 처리될 수 있습니다." }
+      ]
+    },
+    {
+      "title": "2. 받는 곳과 보내는 데이터",
+      "blocks": [
+        { "type": "paragraph", "text": "① Soniox: 통화 음성 → 글자로 변환" },
+        { "type": "paragraph", "text": "② DeepInfra: 대화 텍스트, Memory, 캐릭터·온보딩 설정 → 답변과 요약 생성" },
+        { "type": "paragraph", "text": "③ ElevenLabs: AI 답변 텍스트 → 음성으로 변환" },
+        { "type": "paragraph", "text": "④ LiveKit: 통화 음성 → 실시간 연결" }
+      ]
+    },
+    {
+      "title": "3. 동의와 철회",
+      "blocks": [
+        { "type": "paragraph", "text": "① 동의하지 않으면 AI 음성통화를 이용할 수 없습니다." },
+        { "type": "paragraph", "text": "② 동의를 철회하려면 마이페이지에서 회원 탈퇴하거나 wda266222@gmail.com으로 문의해 주세요." },
+        { "type": "paragraph", "text": "③ 보관 기간 등 자세한 내용은 개인정보 처리방침을 확인해 주세요." }
+      ]
+    }
+  ]
+}
