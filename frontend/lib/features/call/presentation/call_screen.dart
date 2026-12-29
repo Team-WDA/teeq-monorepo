@@ -9,9 +9,12 @@ import 'package:teeq/core/router/app_routes.dart';
 import 'package:teeq/core/ui/progress/full_screen_loading_indicator.dart';
 import 'package:teeq/features/call/domain/call_destination.dart';
 import 'package:teeq/features/call/domain/call_phase.dart';
+import 'package:teeq/features/call/domain/call_questionnaire.dart';
 import 'package:teeq/features/call/presentation/call_phase_bottom_content.dart';
 import 'package:teeq/features/call/presentation/call_phase_card_overlay.dart';
 import 'package:teeq/features/call/presentation/call_phase_status_label.dart';
+import 'package:teeq/features/call/presentation/call_pre_call_modal_overlay.dart';
+import 'package:teeq/features/call/presentation/call_questionnaire_controller.dart';
 import 'package:teeq/features/call/presentation/call_session_controller.dart';
 import 'package:teeq/features/call/presentation/widgets/call_back_arrow_button.dart';
 import 'package:teeq/features/call/presentation/widgets/call_character_background.dart';
@@ -73,10 +76,20 @@ class _CallScreenState extends ConsumerState<CallScreen>
   void _handleBack() {
     final controller = _controller;
     switch (ref.read(callSessionControllerProvider)) {
-      case CallRinging() ||
+      case CallIntroGuide() ||
+          CallPreparing() ||
+          CallRinging() ||
           CallRequestingPermission() ||
           CallPermissionRequired():
         controller.rejectIncomingCall();
+      case CallQuestioning():
+        // 질문 안에서 한 단계 물러나고, 첫 질문이면 안내 창으로 돌아간다.
+        final canGoBack = ref
+            .read(callQuestionnaireControllerProvider.notifier)
+            .goBack();
+        if (!canGoBack) {
+          controller.returnToIntroGuide();
+        }
       case CallStarting() || CallConnecting():
         controller.requestEnd();
       case CallInProgress(:final isEndConfirmationVisible):
@@ -105,6 +118,19 @@ class _CallScreenState extends ConsumerState<CallScreen>
     _navigateOnFinished(next);
   }
 
+  /// 질문이 모두 끝나면 고른 값을 컨트롤러에 한 번 넘기고 질문 진행을 처음으로 되돌린다.
+  void _handleQuestionnaireChanged(
+    CallQuestionnaire? previous,
+    CallQuestionnaire next,
+  ) {
+    if (next.step != CallQuestionStep.completed ||
+        previous?.step == CallQuestionStep.completed) {
+      return;
+    }
+    _controller.completeQuestions(next.toSelection());
+    ref.read(callQuestionnaireControllerProvider.notifier).reset();
+  }
+
   void _navigateOnFinished(CallPhase next) {
     if (next is! CallFinished || _hasNavigated || !mounted) {
       return;
@@ -125,6 +151,10 @@ class _CallScreenState extends ConsumerState<CallScreen>
     // 화면이 떠 있는 동안 컨트롤러를 붙잡아 둔다.
     final phase = ref.watch(callSessionControllerProvider);
     ref.listen(callSessionControllerProvider, _handlePhaseChanged);
+    ref.listen(
+      callQuestionnaireControllerProvider,
+      _handleQuestionnaireChanged,
+    );
     final memberId = ref.watch(
       currentMemberControllerProvider.select((member) => member?.memberId),
     );
@@ -165,7 +195,8 @@ class _CallScreenState extends ConsumerState<CallScreen>
   }
 }
 
-/// 배경 → 상단 이름 → 뒤로가기 → 하단 조작 → (카드 단계면) 어두운 층과 카드 순서로 쌓는다.
+/// 배경 → 상단 이름 → 하단 조작 → (받기 전이면) 어두운 층과 안내·질문 창 → 뒤로가기 → (카드 단계면) 어두운 층과 카드
+/// 순서로 쌓는다. 뒤로가기는 안내·질문 창 위에 있어야 창이 떠 있어도 누를 수 있다.
 class _CallScreenLayers extends StatelessWidget {
   const _CallScreenLayers({
     required this.phase,
@@ -204,15 +235,22 @@ class _CallScreenLayers extends StatelessWidget {
                   statusLabel: callPhaseStatusLabel(phase),
                 ),
               ),
-              Positioned(
-                top: AppLayout.callBackButtonTopOffset,
-                left: AppLayout.callBackButtonLeftOffset,
-                child: CallBackArrowButton(onPressed: onBackPressed),
-              ),
               CallPhaseBottomContent(
                 phase: phase,
                 controller: controller,
                 answerSliderKey: answerSliderKey,
+              ),
+            ],
+          ),
+        ),
+        CallPreCallModalOverlay(phase: phase, controller: controller),
+        SafeArea(
+          child: Stack(
+            children: [
+              Positioned(
+                top: AppLayout.callBackButtonTopOffset,
+                left: AppLayout.callBackButtonLeftOffset,
+                child: CallBackArrowButton(onPressed: onBackPressed),
               ),
             ],
           ),

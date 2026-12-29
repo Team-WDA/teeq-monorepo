@@ -12,7 +12,6 @@ import 'package:teeq/core/error/error_handler.dart';
 import 'package:teeq/core/permission/microphone_permission_prompt.dart';
 import 'package:teeq/core/router/app_routes.dart';
 import 'package:teeq/core/ui/button/app_close_button.dart';
-import 'package:teeq/core/ui/button/primary_filled_button.dart';
 import 'package:teeq/core/ui/progress/full_screen_loading_indicator.dart';
 import 'package:teeq/features/feedback/domain/pending_feedback.dart';
 import 'package:teeq/features/home/data/home_repository_impl.dart';
@@ -21,7 +20,6 @@ import 'package:teeq/features/home/domain/home_repository.dart';
 import 'package:teeq/features/home/domain/home_summary.dart';
 import 'package:teeq/features/home/presentation/home_screen.dart';
 import 'package:teeq/features/home/presentation/home_summary_provider.dart';
-import 'package:teeq/features/home/presentation/widgets/call_guide_dialog.dart';
 import 'package:teeq/features/home/presentation/widgets/call_start_button.dart';
 import 'package:teeq/features/home/presentation/widgets/character_edit_entry_card.dart';
 import 'package:teeq/features/onboarding/domain/character_type.dart';
@@ -68,25 +66,11 @@ const _feedbackStubText = 'FEEDBACK-FLOW';
 const _callStubText = 'CALL-SCREEN';
 const _returnHomeButtonText = '홈으로 돌아가기';
 const _closeButtonText = '닫기';
-const _callGuideTitle = '통화 전에 잠깐!';
-const _callGuideStartButtonText = '통화 시작';
 
-/// 통화 전 안내 모달의 "통화 시작" 버튼을 눌러 닫는다.
-Future<void> _closeCallGuideDialog(WidgetTester tester) async {
-  await tester.tap(
-    find.descendant(
-      of: find.byType(CallGuideDialog),
-      matching: find.text(_callGuideStartButtonText),
-    ),
-  );
-  await tester.pumpAndSettle();
-}
-
-/// "통화하기"를 누르고 안내 모달의 "통화 시작"을 눌러 통화 화면까지 연다.
+/// "통화하기"를 눌러 통화 화면까지 연다.
 Future<void> _startCall(WidgetTester tester) async {
   await tester.tap(find.text('통화하기'));
   await tester.pumpAndSettle();
-  await _closeCallGuideDialog(tester);
 }
 
 /// 피드백·통화 흐름 자리표시 화면. 뒤로가기(pop)와 `context.go` 홈 복귀를 모두 제공한다.
@@ -464,90 +448,17 @@ void main() {
   });
 
   group('통화하기 버튼', () {
-    testWidgets('누르면_안내_모달이_뜨고_통화_화면은_아직_열리지_않는다', (tester) async {
+    testWidgets('tapping the call button opens the call screen directly', (
+      tester,
+    ) async {
       final setUp = _setUp(FakeHomeRepository(summary: _summary));
       final router = await _pumpRoutedHome(tester, setUp.container);
 
       await tester.tap(find.text('통화하기'));
       await tester.pumpAndSettle();
 
-      expect(find.text(_callGuideTitle), findsOneWidget);
-      expect(_currentPath(router), AppRoutes.home);
-      expect(find.text(_callStubText), findsNothing);
-    });
-
-    testWidgets('X_없이_통화_시작_버튼만_있다', (tester) async {
-      final setUp = _setUp(FakeHomeRepository(summary: _summary));
-      await _pumpRoutedHome(tester, setUp.container);
-
-      await tester.tap(find.text('통화하기'));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.descendant(
-          of: find.byType(CallGuideDialog),
-          matching: find.byType(AppCloseButton),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.descendant(
-          of: find.byType(CallGuideDialog),
-          matching: find.text(_callGuideStartButtonText),
-        ),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('통화_시작_버튼을_연타해도_한_번만_닫힌다', (tester) async {
-      final setUp = _setUp(FakeHomeRepository(summary: _summary));
-      final router = await _pumpRoutedHome(tester, setUp.container);
-
-      await tester.tap(find.text('통화하기'));
-      await tester.pumpAndSettle();
-      // 닫힘 애니메이션 중에는 실제 탭이 막히므로 같은 탭 핸들러를 직접 연달아 호출한다.
-      final onPressed = tester
-          .widget<PrimaryFilledButton>(find.byType(PrimaryFilledButton))
-          .onPressed!;
-      onPressed();
-      onPressed();
-      await tester.pumpAndSettle();
-
-      expect(tester.takeException(), isNull);
-      expect(find.text(_callStubText), findsOneWidget);
-      // 팝업이 두 번 닫혔다면 아래 홈까지 닫혔을 것이므로, 한 번 pop으로 홈에 돌아오는지 확인한다.
-      router.pop();
-      await tester.pumpAndSettle();
-      expect(_currentPath(router), AppRoutes.home);
-    });
-
-    testWidgets('통화_시작을_누르면_모달이_사라지고_통화_화면으로_이동한다', (tester) async {
-      final setUp = _setUp(FakeHomeRepository(summary: _summary));
-      final router = await _pumpRoutedHome(tester, setUp.container);
-
-      await tester.tap(find.text('통화하기'));
-      await tester.pumpAndSettle();
-      await _closeCallGuideDialog(tester);
-
-      expect(find.text(_callGuideTitle), findsNothing);
       expect(_currentPath(router), AppRoutes.call);
       expect(find.text(_callStubText), findsOneWidget);
-    });
-
-    testWidgets('바깥_탭과_뒤로가기로는_닫히지_않는다', (tester) async {
-      final setUp = _setUp(FakeHomeRepository(summary: _summary));
-      final router = await _pumpRoutedHome(tester, setUp.container);
-      await tester.tap(find.text('통화하기'));
-      await tester.pumpAndSettle();
-
-      await tester.tapAt(const Offset(1, 1));
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-
-      expect(find.text(_callGuideTitle), findsOneWidget);
-      expect(_currentPath(router), AppRoutes.home);
-      expect(find.text(_callStubText), findsNothing);
     });
 
     testWidgets('대기_피드백이_없으면_통화_화면으로_이동한다', (tester) async {
@@ -586,8 +497,6 @@ void main() {
       onPressed();
       onPressed();
       await tester.pumpAndSettle();
-      expect(find.byType(CallGuideDialog), findsOneWidget);
-      await _closeCallGuideDialog(tester);
       expect(find.text(_callStubText), findsOneWidget);
 
       // 한 번만 쌓였다면 한 번 pop으로 홈에 돌아온다.

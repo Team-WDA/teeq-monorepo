@@ -12,6 +12,7 @@ import 'package:teeq/core/error/app_exception.dart';
 import 'package:teeq/core/error/error_code.dart';
 import 'package:teeq/core/error/error_handler.dart';
 import 'package:teeq/core/logging/app_logger.dart';
+import 'package:teeq/core/permission/app_permission.dart';
 import 'package:teeq/core/permission/app_permission_status.dart';
 import 'package:teeq/core/permission/permission_handler_gateway.dart';
 import 'package:teeq/features/call/data/audioplayers_call_sound_player.dart';
@@ -22,9 +23,13 @@ import 'package:teeq/features/call/data/platform_call_audio_environment.dart';
 import 'package:teeq/features/call/data/platform_call_proximity_screen.dart';
 import 'package:teeq/features/call/data/platform_call_vibrator.dart';
 import 'package:teeq/features/call/domain/call_audio_route.dart';
+import 'package:teeq/features/call/domain/call_continuity.dart';
 import 'package:teeq/features/call/domain/call_event_message.dart';
+import 'package:teeq/features/call/domain/call_mode.dart';
 import 'package:teeq/features/call/domain/call_phase.dart';
+import 'package:teeq/features/call/domain/call_reason.dart';
 import 'package:teeq/features/call/domain/call_room_event.dart';
+import 'package:teeq/features/call/domain/call_selection.dart';
 import 'package:teeq/features/call/domain/call_start_info.dart';
 import 'package:teeq/features/call/domain/call_termination.dart';
 import 'package:teeq/features/call/presentation/call_session_controller.dart';
@@ -115,6 +120,8 @@ class _Harness {
   }
 
   void answer() {
+    controller.prepareCall(CallIntroChoice.callNow);
+    flush();
     controller.answer();
     flush();
   }
@@ -129,6 +136,21 @@ class _Harness {
       if (event.name == name) event.parameters,
   ];
 
+  /// 안내 창 버튼을 누르고 통화가 만들어질 때까지 진행한다.
+  void chooseIntro(CallIntroChoice choice) {
+    controller.prepareCall(choice);
+    flush();
+  }
+
+  void slide() {
+    controller.answer();
+    flush();
+  }
+
+  List<Map<String, Object>> get ringViews => eventsNamed('call_ring_view');
+
+  List<Map<String, Object>> get callAnswers => eventsNamed('call_answer');
+
   List<Map<String, Object>> get callEnds => eventsNamed('call_end');
 
   List<Map<String, Object>> get noticeActions =>
@@ -141,12 +163,13 @@ void _runWithHarness(
   FakeCallRoomGateway? gateway,
   FakeAppPermissionGateway? permissionGateway,
   FakeCallAudioEnvironment? audioEnvironment,
+  FakeAnalyticsGateway? analyticsGateway,
 }) {
   fakeAsync((async) {
     final callRepository =
         repository ?? FakeCallRepository(startInfo: _startInfo);
     final roomGateway = gateway ?? FakeCallRoomGateway();
-    final analytics = FakeAnalyticsGateway();
+    final analytics = analyticsGateway ?? FakeAnalyticsGateway();
     final container = ProviderContainer(
       retry: (retryCount, error) => null,
       overrides: [
@@ -249,7 +272,7 @@ void main() {
       _runWithHarness(
         (harness) {
           harness.answer();
-          expect(harness.phase, isA<CallRinging>());
+          expect(harness.phase, isA<CallIntroGuide>());
           harness.controller.rejectIncomingCall();
           harness.flush();
 
@@ -273,7 +296,7 @@ void main() {
 
           expect(harness.callEnds, [
             allOf(
-              _callEnd('permission', 'permission_denied', callSessionId: ''),
+              _callEnd('permission', 'permission_denied'),
               containsPair('muted', 0),
             ),
           ]);
@@ -436,16 +459,47 @@ void main() {
       });
     });
 
-    test('시작 요청 중에 끝내면 starting/user_left_waiting이다', () {
+    test('통화를 미리 만드는 요청 중에 나가면 ringing/user_left_ringing이다', () {
       _runWithHarness((harness) {
         harness.repository.startGate = Completer<void>();
-        harness.answer();
-        expect(harness.phase, isA<CallStarting>());
-        harness.controller.requestEnd();
+        harness.controller.prepareCall(CallIntroChoice.callNow);
+        harness.flush();
+        expect(harness.phase, isA<CallPreparing>());
+        harness.controller.rejectIncomingCall();
         harness.flush();
 
         expect(harness.callEnds, [
-          _callEnd('starting', 'user_left_waiting', callSessionId: ''),
+          _callEnd('ringing', 'user_left_ringing', callSessionId: ''),
+        ]);
+      });
+    });
+  });
+
+  group('call_end 받기 전 이탈', () {
+    test('leaving from questioning reports call_end ringing user_left_ringing '
+        'once', () {
+      _runWithHarness((harness) {
+        harness.controller.prepareCall(CallIntroChoice.checkQuestions);
+        harness.flush();
+        expect(harness.phase, isA<CallQuestioning>());
+
+        harness.controller.rejectIncomingCall();
+        harness.controller.rejectIncomingCall();
+        harness.flush();
+
+        expect(harness.callEnds, [_callEnd('ringing', 'user_left_ringing')]);
+      });
+    });
+
+    test('leaving from the intro guide reports call_end once with an empty '
+        'session id', () {
+      _runWithHarness((harness) {
+        harness.controller.rejectIncomingCall();
+        harness.controller.rejectIncomingCall();
+        harness.flush();
+
+        expect(harness.callEnds, [
+          _callEnd('ringing', 'user_left_ringing', callSessionId: ''),
         ]);
       });
     });
@@ -601,11 +655,12 @@ void main() {
         ..route = CallAudioRoute.earpiece;
       _runWithHarness(
         (harness) {
-          harness.repository.startGate = Completer<void>();
+          harness.gateway.connectGate = Completer<void>();
           harness.answer();
+          expect(harness.phase, isA<CallStarting>());
           harness.controller.toggleSpeaker();
           harness.flush();
-          harness.repository.startGate?.complete();
+          harness.gateway.connectGate?.complete();
           harness.flush();
           expect(harness.phase, isA<CallConnecting>());
 
@@ -628,7 +683,7 @@ void main() {
     test('안내 카드 없는 시작 실패 뒤 다시 받으면 그 실패를 먼저 보낸다', () {
       _runWithHarness((harness) {
         harness.answer();
-        expect(harness.phase, isA<CallRinging>());
+        expect(harness.phase, isA<CallIntroGuide>());
 
         harness.answerAndJoinAgent();
         harness.controller.confirmEnd();
@@ -653,6 +708,496 @@ void main() {
       });
     });
   });
+
+  group('call_ring_view·call_answer', () {
+    const counselSelection = CallSelection(
+      mode: CallMode.counsel,
+      reason: CallReason.lonely,
+    );
+
+    test('질문 경로는 질문이 끝나 밀어서 받기 화면이 뜰 때와 밀 때 선택값을 담아 보낸다', () {
+      _runWithHarness((harness) {
+        harness.chooseIntro(CallIntroChoice.checkQuestions);
+        harness.elapse(const Duration(seconds: 8));
+        expect(harness.ringViews, isEmpty);
+
+        harness.controller.completeQuestions(counselSelection);
+        harness.elapse(const Duration(seconds: 3));
+        expect(harness.callAnswers, isEmpty);
+        harness.slide();
+
+        expect(harness.ringViews, [
+          {
+            'call_session_id': 'call-1',
+            'intro_action': 'start',
+            'call_mode': 'COUNSEL',
+            'call_reason': 'LONELY',
+            'prequestion_ms': 8000,
+          },
+        ]);
+        expect(harness.callAnswers, [
+          {
+            'call_session_id': 'call-1',
+            'intro_action': 'start',
+            'call_mode': 'COUNSEL',
+            'call_reason': 'LONELY',
+            'ring_wait_ms': 3000,
+            'since_start_ms': 11000,
+            'recreated': 0,
+          },
+        ]);
+      });
+    });
+
+    test('질문 3에 답했으면 call_continuity를 담고 값은 방 속성과 같다', () {
+      _runWithHarness((harness) {
+        harness.chooseIntro(CallIntroChoice.checkQuestions);
+        harness.controller.completeQuestions(
+          const CallSelection(
+            mode: CallMode.chat,
+            reason: CallReason.bored,
+            continuity: CallContinuity.continuePrevious,
+          ),
+        );
+        harness.slide();
+
+        const selectionKeys = {'call_mode', 'call_reason', 'call_continuity'};
+        for (final event in [
+          harness.ringViews.single,
+          harness.callAnswers.single,
+        ]) {
+          expect(
+            {
+              for (final key in selectionKeys)
+                if (event.containsKey(key)) key: event[key],
+            },
+            {
+              'call_mode': 'CHAT',
+              'call_reason': 'BORED',
+              'call_continuity': 'CONTINUE',
+            },
+          );
+        }
+      });
+    });
+
+    test('바로 통화는 skip과 NONE만 담고 버튼부터 통화 생성까지 걸린 시간을 잰다', () {
+      _runWithHarness((harness) {
+        harness.repository.startGate = Completer<void>();
+        harness.chooseIntro(CallIntroChoice.callNow);
+        harness.elapse(const Duration(milliseconds: 700));
+        expect(harness.ringViews, isEmpty);
+        harness.repository.startGate?.complete();
+        harness.flush();
+        harness.elapse(const Duration(seconds: 2));
+        harness.slide();
+
+        expect(harness.ringViews, [
+          {
+            'call_session_id': 'call-1',
+            'intro_action': 'skip',
+            'call_mode': 'NONE',
+            'prequestion_ms': 700,
+          },
+        ]);
+        expect(harness.callAnswers, [
+          {
+            'call_session_id': 'call-1',
+            'intro_action': 'skip',
+            'call_mode': 'NONE',
+            'ring_wait_ms': 2000,
+            'since_start_ms': 2700,
+            'recreated': 0,
+          },
+        ]);
+      });
+    });
+
+    test('질문에서 안내 창으로 돌아가 바로 통화하면 마지막 버튼을 담고 시간은 처음 버튼부터 잰다', () {
+      _runWithHarness((harness) {
+        harness.chooseIntro(CallIntroChoice.checkQuestions);
+        harness.elapse(const Duration(seconds: 4));
+        harness.controller.returnToIntroGuide();
+        harness.elapse(const Duration(seconds: 1));
+        harness.chooseIntro(CallIntroChoice.callNow);
+
+        expect(harness.ringViews, [
+          {
+            'call_session_id': 'call-1',
+            'intro_action': 'skip',
+            'call_mode': 'NONE',
+            'prequestion_ms': 5000,
+          },
+        ]);
+      });
+    });
+
+    test('50초가 지나 받으면 새 ID가 나온 뒤 이전 ID와 함께 보내고 시간은 민 순간까지 잰다', () {
+      final repository = _SequentialCallRepository();
+      _runWithHarness((harness) {
+        harness.chooseIntro(CallIntroChoice.checkQuestions);
+        harness.elapse(const Duration(seconds: 10));
+        harness.controller.completeQuestions(counselSelection);
+        harness.elapse(const Duration(seconds: 45));
+        repository
+          ..cancelGate = Completer<void>()
+          ..startGate = Completer<void>();
+        harness.slide();
+        harness.elapse(const Duration(seconds: 2));
+        expect(harness.callAnswers, isEmpty);
+        repository.cancelGate?.complete();
+        harness.elapse(const Duration(seconds: 1));
+        expect(harness.callAnswers, isEmpty);
+        repository.startGate?.complete();
+        harness.flush();
+
+        expect(harness.callAnswers, [
+          {
+            'call_session_id': 'call-2',
+            'intro_action': 'start',
+            'call_mode': 'COUNSEL',
+            'call_reason': 'LONELY',
+            'ring_wait_ms': 45000,
+            'since_start_ms': 55000,
+            'recreated': 1,
+            'prev_call_session_id': 'call-1',
+          },
+        ]);
+        expect(harness.ringViews, hasLength(1));
+      }, repository: repository);
+    });
+
+    test('재생성이 실패하면 보내지 않고, 다시 밀어 새 ID가 나오면 그때 민 순간으로 1건 보낸다', () {
+      final repository = _SequentialCallRepository();
+      _runWithHarness((harness) {
+        harness.chooseIntro(CallIntroChoice.callNow);
+        harness.elapse(const Duration(seconds: 50));
+        repository.startError = _apiError(ErrorCode.unknown);
+        harness.slide();
+        expect(harness.phase, isA<CallRinging>());
+        expect(harness.callAnswers, isEmpty);
+
+        repository.startError = null;
+        harness.elapse(const Duration(seconds: 5));
+        harness.slide();
+
+        expect(harness.callAnswers, [
+          allOf(
+            containsPair('call_session_id', 'call-2'),
+            containsPair('recreated', 1),
+            containsPair('prev_call_session_id', 'call-1'),
+            containsPair('ring_wait_ms', 55000),
+            containsPair('since_start_ms', 55000),
+          ),
+        ]);
+        expect(harness.ringViews, hasLength(1));
+      }, repository: repository);
+    });
+
+    test('재생성 실패 카드에서 다시 연결하면 처음 민 순간으로 1건 보낸다', () {
+      final repository = _SequentialCallRepository();
+      _runWithHarness((harness) {
+        harness.chooseIntro(CallIntroChoice.callNow);
+        harness.elapse(const Duration(seconds: 50));
+        repository.startError = _apiError(ErrorCode.aiServerUnavailable);
+        harness.slide();
+        expect(harness.phase, isA<CallConnectionNotice>());
+        expect(harness.callAnswers, isEmpty);
+
+        repository.startError = null;
+        harness.elapse(const Duration(seconds: 5));
+        harness.controller.retryConnection();
+        harness.flush();
+
+        expect(harness.callAnswers, [
+          allOf(
+            containsPair('call_session_id', 'call-2'),
+            containsPair('recreated', 1),
+            containsPair('prev_call_session_id', 'call-1'),
+            containsPair('since_start_ms', 50000),
+          ),
+        ]);
+      }, repository: repository);
+    });
+
+    test('재생성을 기다리다 끊으면 새 ID가 없으므로 보내지 않는다', () {
+      final repository = _SequentialCallRepository();
+      _runWithHarness((harness) {
+        harness.chooseIntro(CallIntroChoice.callNow);
+        harness.elapse(const Duration(seconds: 50));
+        repository.startGate = Completer<void>();
+        harness.slide();
+        harness.controller.requestEnd();
+        repository.startGate?.complete();
+        harness.flush();
+
+        expect(harness.callAnswers, isEmpty);
+      }, repository: repository);
+    });
+
+    test('권한을 거절했다가 허용하면 민 순간의 시간으로 1건만 보낸다', () {
+      final permissionGateway = _DeniedThenGrantedPermissionGateway();
+      _runWithHarness((harness) {
+        harness.chooseIntro(CallIntroChoice.callNow);
+        harness.elapse(const Duration(seconds: 2));
+        harness.slide();
+        expect(harness.phase, isA<CallPermissionRequired>());
+        expect(harness.callAnswers, isEmpty);
+
+        harness.elapse(const Duration(seconds: 6));
+        harness.controller.retryAfterPermissionRequired();
+        harness.flush();
+
+        expect(harness.callAnswers, [
+          {
+            'call_session_id': 'call-1',
+            'intro_action': 'skip',
+            'call_mode': 'NONE',
+            'ring_wait_ms': 2000,
+            'since_start_ms': 2000,
+            'recreated': 0,
+          },
+        ]);
+      }, permissionGateway: permissionGateway);
+    });
+
+    test('권한 카드에 머무는 사이 50초가 지나 새로 만들면 새 ID로 1건만 보낸다', () {
+      _runWithHarness(
+        (harness) {
+          harness.chooseIntro(CallIntroChoice.callNow);
+          harness.elapse(const Duration(seconds: 2));
+          harness.slide();
+          harness.elapse(const Duration(seconds: 50));
+          harness.controller.retryAfterPermissionRequired();
+          harness.flush();
+
+          expect(harness.callAnswers, [
+            allOf(
+              containsPair('call_session_id', 'call-2'),
+              containsPair('recreated', 1),
+              containsPair('prev_call_session_id', 'call-1'),
+              containsPair('since_start_ms', 2000),
+            ),
+          ]);
+        },
+        repository: _SequentialCallRepository(),
+        permissionGateway: _DeniedThenGrantedPermissionGateway(),
+      );
+    });
+
+    test('권한 카드에서 나가면 밀었던 사실을 원래 ID로 1건 보낸다', () {
+      _runWithHarness(
+        (harness) {
+          harness.chooseIntro(CallIntroChoice.callNow);
+          harness.elapse(const Duration(seconds: 2));
+          harness.slide();
+          harness.controller.rejectIncomingCall();
+          harness.controller.rejectIncomingCall();
+          harness.flush();
+
+          expect(harness.callAnswers, [
+            allOf(
+              containsPair('call_session_id', 'call-1'),
+              containsPair('recreated', 0),
+              containsPair('since_start_ms', 2000),
+            ),
+          ]);
+          expect(harness.callEnds, [
+            _callEnd('permission', 'permission_denied'),
+          ]);
+        },
+        permissionGateway: FakeAppPermissionGateway(
+          requestResult: AppPermissionStatus.denied,
+        ),
+      );
+    });
+
+    test('같은 방 재접속과 새 통화 재시도는 call_answer를 다시 보내지 않는다', () {
+      _runWithHarness((harness) {
+        harness.answer();
+        harness.elapse(const Duration(seconds: 40));
+        harness.controller.retryConnection();
+        harness.flush();
+        harness.emit(const CallRoomAgentPresent());
+        harness.emit(_agentErrorMetadata);
+        harness.emit(
+          const CallRoomDisconnected(CallDisconnectCause.roomDeleted),
+        );
+        harness.controller.retryConnection();
+        harness.flush();
+
+        expect(harness.repository.startCallCount, 2);
+        expect(harness.callAnswers, [
+          containsPair('call_session_id', 'call-1'),
+        ]);
+        expect(harness.ringViews, hasLength(1));
+      }, repository: _SequentialCallRepository());
+    });
+
+    test('받지 않고 나가면 call_answer가 없다', () {
+      _runWithHarness((harness) {
+        harness.chooseIntro(CallIntroChoice.callNow);
+        harness.controller.rejectIncomingCall();
+        harness.flush();
+
+        expect(harness.ringViews, hasLength(1));
+        expect(harness.callAnswers, isEmpty);
+      });
+    });
+
+    test('한도 화면에서 다시 통화하면 시간을 새 버튼부터 다시 잰다', () {
+      _runWithHarness((harness) {
+        harness.answerAndJoinAgent();
+        harness.emit(
+          CallRoomDataReceived(
+            topic: callEventTopic,
+            payload: utf8.encode(
+              jsonEncode({
+                'type': 'CALL_LIMIT_REACHED',
+                'v': 1,
+                'limitKind': 'PER_DAY',
+              }),
+            ),
+          ),
+        );
+        harness.emit(_limitMetadata);
+        harness.emit(
+          const CallRoomDisconnected(CallDisconnectCause.roomDeleted),
+        );
+        expect(harness.phase, isA<CallLimitReached>());
+        harness.elapse(const Duration(seconds: 30));
+        harness.controller.restartAfterLimitReached();
+        harness.chooseIntro(CallIntroChoice.callNow);
+        harness.elapse(const Duration(seconds: 1));
+        harness.slide();
+
+        expect(harness.ringViews.last, containsPair('prequestion_ms', 0));
+        expect(harness.callAnswers, [
+          containsPair('call_session_id', 'call-1'),
+          allOf(
+            containsPair('call_session_id', 'call-2'),
+            containsPair('ring_wait_ms', 1000),
+            containsPair('since_start_ms', 1000),
+            containsPair('recreated', 0),
+          ),
+        ]);
+      }, repository: _SequentialCallRepository());
+    });
+
+    test('통화 생성 실패로 안내 창에 돌아왔다가 다시 누르면 시간을 새 버튼부터 잰다', () {
+      final repository = _SequentialCallRepository();
+      _runWithHarness((harness) {
+        repository.startError = _apiError(ErrorCode.unknown);
+        harness.chooseIntro(CallIntroChoice.callNow);
+        expect(harness.phase, isA<CallIntroGuide>());
+
+        repository.startError = null;
+        harness.elapse(const Duration(minutes: 5));
+        harness.chooseIntro(CallIntroChoice.checkQuestions);
+        harness.elapse(const Duration(seconds: 4));
+        harness.controller.completeQuestions(counselSelection);
+        harness.elapse(const Duration(seconds: 1));
+        harness.slide();
+
+        expect(harness.ringViews, [containsPair('prequestion_ms', 4000)]);
+        expect(harness.callAnswers, [containsPair('since_start_ms', 5000)]);
+      }, repository: repository);
+    });
+
+    test('통화 생성 실패 카드에서 다시 연결하면 시간을 다시 연결한 때부터 잰다', () {
+      final repository = _SequentialCallRepository();
+      _runWithHarness((harness) {
+        repository.startError = _apiError(ErrorCode.aiServerUnavailable);
+        harness.chooseIntro(CallIntroChoice.callNow);
+        expect(harness.phase, isA<CallConnectionNotice>());
+
+        repository.startError = null;
+        harness.elapse(const Duration(minutes: 5));
+        harness.controller.retryConnection();
+        harness.flush();
+
+        expect(harness.ringViews, [containsPair('prequestion_ms', 0)]);
+      }, repository: repository);
+    });
+
+    test('재생성이 한도에 걸린 뒤 다시 통화하면 이전 만료 기록이 남지 않는다', () {
+      final repository = _SequentialCallRepository();
+      _runWithHarness((harness) {
+        harness.chooseIntro(CallIntroChoice.callNow);
+        harness.elapse(const Duration(seconds: 50));
+        repository.startError = _apiError(ErrorCode.callLimitInsufficient);
+        harness.slide();
+        expect(harness.phase, isA<CallLimitReached>());
+        expect(harness.callAnswers, isEmpty);
+
+        repository.startError = null;
+        harness.controller.restartAfterLimitReached();
+        harness.chooseIntro(CallIntroChoice.callNow);
+        harness.slide();
+
+        expect(harness.callAnswers, [
+          {
+            'call_session_id': 'call-2',
+            'intro_action': 'skip',
+            'call_mode': 'NONE',
+            'ring_wait_ms': 0,
+            'since_start_ms': 0,
+            'recreated': 0,
+          },
+        ]);
+      }, repository: repository);
+    });
+
+    test('전송이 바로 예외를 던져도 통화는 그대로 진행된다', () {
+      final uncaughtErrors = <Object>[];
+      runZonedGuarded(
+        () => _runWithHarness((harness) {
+          harness.answer();
+
+          expect(harness.phase, isA<CallConnecting>());
+        }, analyticsGateway: _ThrowingAnalyticsGateway()),
+        (error, _) => uncaughtErrors.add(error),
+      );
+      expect(uncaughtErrors, [isA<StateError>(), isA<StateError>()]);
+    });
+  });
+}
+
+/// 만들 때마다 `call-1`, `call-2`처럼 새 ID를 주는 저장소.
+class _SequentialCallRepository extends FakeCallRepository {
+  _SequentialCallRepository() : super(startInfo: _startInfo);
+
+  int _createdCount = 0;
+
+  @override
+  Future<CallStartInfo> startCall() async {
+    final startInfo = await super.startCall();
+    _createdCount += 1;
+    return CallStartInfo(
+      callSessionId: 'call-$_createdCount',
+      maxDurationSeconds: startInfo.maxDurationSeconds,
+      serverUrl: startInfo.serverUrl,
+      accessToken: startInfo.accessToken,
+    );
+  }
+}
+
+/// 첫 권한 요청은 거절하고 두 번째부터 허용하는 게이트웨이.
+class _DeniedThenGrantedPermissionGateway extends FakeAppPermissionGateway {
+  @override
+  Future<AppPermissionStatus> request(AppPermission permission) async {
+    requestCount += 1;
+    return requestCount == 1
+        ? AppPermissionStatus.denied
+        : AppPermissionStatus.granted;
+  }
+}
+
+/// 이벤트를 보내는 순간 동기 예외를 던지는 게이트웨이.
+class _ThrowingAnalyticsGateway extends FakeAnalyticsGateway {
+  @override
+  Future<void> logEvent(String name, Map<String, Object> parameters) =>
+      throw StateError('analytics');
 }
 
 /// 첫 시작 요청만 처리되지 않은 오류로 실패하는 저장소.
