@@ -30,6 +30,7 @@ import 'package:teeq/features/call/domain/call_start_failure.dart';
 import 'package:teeq/features/call/domain/call_start_info.dart';
 import 'package:teeq/features/call/domain/call_termination.dart';
 import 'package:teeq/features/call/domain/call_timing.dart';
+import 'package:teeq/features/call/presentation/call_answer_analytics.dart';
 import 'package:teeq/features/call/presentation/call_session_analytics.dart';
 import 'package:teeq/features/call/presentation/call_session_audio_feedback.dart';
 import 'package:teeq/features/call/presentation/call_session_timers.dart';
@@ -38,8 +39,15 @@ import 'package:teeq/features/home/presentation/home_summary_provider.dart';
 
 part 'call_session_controller.g.dart';
 
-/// 안내 창에서 고른 버튼. 질문을 거칠지 바로 통화할지 정한다.
-enum CallIntroChoice { checkQuestions, callNow }
+/// 안내 창에서 고른 버튼. 질문을 거칠지 바로 통화할지 정한다. [wireName]은 분석 이벤트 값이다.
+enum CallIntroChoice {
+  checkQuestions('start'),
+  callNow('skip');
+
+  const CallIntroChoice(this.wireName);
+
+  final String wireName;
+}
 
 /// 미리 만들어 보관 중인 통화와 그 생성 요청을 보낸 시각.
 typedef _PreparedCall = ({CallStartInfo startInfo, DateTime requestedAt});
@@ -55,6 +63,7 @@ class CallSessionController extends _$CallSessionController {
   late CallSessionAudioFeedback _audioFeedback;
   late CallSessionTimers _timers;
   late CallSessionAnalytics _analytics;
+  late CallAnswerAnalytics _answerAnalytics;
   late DateTime Function() _clock;
   late CallTiming _timing;
 
@@ -74,6 +83,9 @@ class CallSessionController extends _$CallSessionController {
 
   /// 질문에서 고른 값. 없으면 선택 없이 시작한 통화로 본다.
   CallSelection? _selection;
+
+  /// 방 속성과 분석 이벤트가 함께 쓰는 선택값.
+  CallSelection get _effectiveSelection => _selection ?? CallSelection.none;
 
   /// 안내 창에서 마지막으로 고른 버튼. 생성 단계 실패를 재시도할 때 같은 선택을 반복한다.
   CallIntroChoice? _lastIntroChoice;
@@ -111,6 +123,10 @@ class CallSessionController extends _$CallSessionController {
     _analytics = CallSessionAnalytics(
       gateway: ref.watch(analyticsGatewayProvider),
       audioEnvironment: ref.watch(callAudioEnvironmentProvider),
+      clock: _clock,
+    );
+    _answerAnalytics = CallAnswerAnalytics(
+      gateway: ref.watch(analyticsGatewayProvider),
       clock: _clock,
     );
     // 연결 직후 방출되는 이벤트를 놓치지 않도록 연결 전에 구독한다.
@@ -153,6 +169,7 @@ class CallSessionController extends _$CallSessionController {
       return;
     }
     _lastIntroChoice = choice;
+    _answerAnalytics.introPressed(choice.wireName);
     if (_preparedCall == null) {
       final attempt = _beginAttempt();
       state = const CallPreparing();
@@ -160,10 +177,12 @@ class CallSessionController extends _$CallSessionController {
         return;
       }
     }
-    state = switch (choice) {
-      CallIntroChoice.checkQuestions => const CallQuestioning(),
-      CallIntroChoice.callNow => const CallRinging(),
-    };
+    switch (choice) {
+      case CallIntroChoice.checkQuestions:
+        state = const CallQuestioning();
+      case CallIntroChoice.callNow:
+        _enterRinging();
+    }
   }
 
   /// 질문 답을 저장하고 울리는 화면으로 간다.
@@ -172,7 +191,16 @@ class CallSessionController extends _$CallSessionController {
       return;
     }
     _selection = selection;
+    _enterRinging();
+  }
+
+  /// 안내 창·질문을 마치고 밀어서 받기 화면을 띄운다.
+  void _enterRinging() {
     state = const CallRinging();
+    _answerAnalytics.ringViewed(
+      callSessionId: _callSessionId,
+      selection: _effectiveSelection,
+    );
   }
 
   /// 질문에서 안내 창으로 돌아간다. 미리 만든 통화는 유지하고 고른 값만 지운다.
@@ -190,6 +218,7 @@ class CallSessionController extends _$CallSessionController {
       return;
     }
     _hasAnswered = true;
+    _answerAnalytics.slid();
     state = const CallRequestingPermission();
     try {
       await _checkPermissionThenStart();
@@ -218,6 +247,8 @@ class CallSessionController extends _$CallSessionController {
         isMuted: false,
       );
     } else if (current is CallPermissionRequired) {
+      // 밀어서 받았지만 권한 때문에 시작하지 못한 통화다.
+      _reportAnswer();
       _analytics.reportEnd(
         phase: CallEndPhase.permission,
         cause: CallEndCause.permissionDenied,
@@ -459,6 +490,7 @@ class CallSessionController extends _$CallSessionController {
     _selection = null;
     _lastIntroChoice = null;
     _hasAnswered = false;
+    _answerAnalytics.reset();
     state = const CallIntroGuide();
   }
 
@@ -510,6 +542,7 @@ class CallSessionController extends _$CallSessionController {
       // 만료된 통화는 취소가 끝난 뒤에 새로 만든다(활성 세션이 남아 409가 되지 않게).
       final abandonedCallSessionId = _takeAbandonedCallSessionId();
       if (abandonedCallSessionId != null) {
+        _answerAnalytics.preparedCallExpired(abandonedCallSessionId);
         await _cancelCallQuietly(
           ref.read(callRepositoryProvider),
           abandonedCallSessionId,
@@ -527,6 +560,7 @@ class CallSessionController extends _$CallSessionController {
       return;
     }
     _preparedCall = null;
+    _reportAnswer();
     final startInfo = prepared.startInfo;
     var isRoomConnected = false;
     final isMutedAtConnect = _isMuted;
@@ -535,8 +569,7 @@ class CallSessionController extends _$CallSessionController {
         serverUrl: startInfo.serverUrl,
         accessToken: startInfo.accessToken,
         isMicrophoneMuted: isMutedAtConnect,
-        participantAttributes: (_selection ?? CallSelection.none)
-            .toParticipantAttributes(),
+        participantAttributes: _effectiveSelection.toParticipantAttributes(),
       );
       isRoomConnected = true;
       await _applyControlsAfterConnect(isMutedAtConnect: isMutedAtConnect);
@@ -927,6 +960,12 @@ class CallSessionController extends _$CallSessionController {
       }
     }
   }
+
+  /// 밀어서 받은 통화의 `call_answer`를 보낸다. 이미 보냈으면 아무것도 하지 않는다.
+  void _reportAnswer() => _answerAnalytics.reportAnswer(
+    callSessionId: _callSessionId,
+    selection: _effectiveSelection,
+  );
 
   /// 현재 단계를 종료 단계로 해서 `call_end`를 보낸다. 상태를 바꾸기 전에 불러야 한다.
   bool _reportEnd(CallEndCause cause) {
