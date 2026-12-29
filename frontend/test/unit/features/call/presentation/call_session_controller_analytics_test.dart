@@ -1084,6 +1084,70 @@ void main() {
       }, repository: _SequentialCallRepository());
     });
 
+    test('통화 생성 실패로 안내 창에 돌아왔다가 다시 누르면 시간을 새 버튼부터 잰다', () {
+      final repository = _SequentialCallRepository();
+      _runWithHarness((harness) {
+        repository.startError = _apiError(ErrorCode.unknown);
+        harness.chooseIntro(CallIntroChoice.callNow);
+        expect(harness.phase, isA<CallIntroGuide>());
+
+        repository.startError = null;
+        harness.elapse(const Duration(minutes: 5));
+        harness.chooseIntro(CallIntroChoice.checkQuestions);
+        harness.elapse(const Duration(seconds: 4));
+        harness.controller.completeQuestions(counselSelection);
+        harness.elapse(const Duration(seconds: 1));
+        harness.slide();
+
+        expect(harness.ringViews, [containsPair('prequestion_ms', 4000)]);
+        expect(harness.callAnswers, [containsPair('since_start_ms', 5000)]);
+      }, repository: repository);
+    });
+
+    test('통화 생성 실패 카드에서 다시 연결하면 시간을 다시 연결한 때부터 잰다', () {
+      final repository = _SequentialCallRepository();
+      _runWithHarness((harness) {
+        repository.startError = _apiError(ErrorCode.aiServerUnavailable);
+        harness.chooseIntro(CallIntroChoice.callNow);
+        expect(harness.phase, isA<CallConnectionNotice>());
+
+        repository.startError = null;
+        harness.elapse(const Duration(minutes: 5));
+        harness.controller.retryConnection();
+        harness.flush();
+
+        expect(harness.ringViews, [containsPair('prequestion_ms', 0)]);
+      }, repository: repository);
+    });
+
+    test('재생성이 한도에 걸린 뒤 다시 통화하면 이전 만료 기록이 남지 않는다', () {
+      final repository = _SequentialCallRepository();
+      _runWithHarness((harness) {
+        harness.chooseIntro(CallIntroChoice.callNow);
+        harness.elapse(const Duration(seconds: 50));
+        repository.startError = _apiError(ErrorCode.callLimitInsufficient);
+        harness.slide();
+        expect(harness.phase, isA<CallLimitReached>());
+        expect(harness.callAnswers, isEmpty);
+
+        repository.startError = null;
+        harness.controller.restartAfterLimitReached();
+        harness.chooseIntro(CallIntroChoice.callNow);
+        harness.slide();
+
+        expect(harness.callAnswers, [
+          {
+            'call_session_id': 'call-2',
+            'intro_action': 'skip',
+            'call_mode': 'NONE',
+            'ring_wait_ms': 0,
+            'since_start_ms': 0,
+            'recreated': 0,
+          },
+        ]);
+      }, repository: repository);
+    });
+
     test('전송이 바로 예외를 던져도 통화는 그대로 진행된다', () {
       final uncaughtErrors = <Object>[];
       runZonedGuarded(

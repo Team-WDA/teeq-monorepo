@@ -169,8 +169,9 @@ class CallSessionController extends _$CallSessionController {
       return;
     }
     _lastIntroChoice = choice;
-    _answerAnalytics.introPressed(choice.wireName);
-    if (_preparedCall == null) {
+    final createsCall = _preparedCall == null;
+    _answerAnalytics.introPressed(choice.wireName, createsCall: createsCall);
+    if (createsCall) {
       final attempt = _beginAttempt();
       state = const CallPreparing();
       if (await _createCall(attempt, const CallIntroGuide()) == null) {

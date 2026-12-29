@@ -5,7 +5,7 @@ import 'package:teeq/features/call/domain/call_selection.dart';
 
 /// 안내 창 버튼부터 밀어서 받을 때까지의 분석 이벤트(`call_ring_view`, `call_answer`)를 보낸다.
 ///
-/// 받을 때 통화를 다시 만들면 시도가 바뀌어도 시간은 처음 버튼부터 재야 하므로,
+/// 받을 때 만료된 통화를 다시 만들면 시도가 바뀌어도 시간은 처음 버튼부터 재야 하므로,
 /// 시도마다 초기화되는 `CallSessionAnalytics`와 나눠 [reset] 전까지 값을 유지한다.
 final class CallAnswerAnalytics {
   CallAnswerAnalytics({required this.gateway, required this.clock});
@@ -23,10 +23,13 @@ final class CallAnswerAnalytics {
   /// 받을 때 만료돼 취소한 통화 ID. 새 통화로 `call_answer`를 보낼 때까지 유지한다.
   String? _expiredCallSessionId;
 
-  /// 안내 창 버튼을 눌렀다. 동작은 마지막 버튼, 시각은 처음 버튼을 쓴다.
-  void introPressed(String introAction) {
+  /// 안내 창 버튼을 눌렀다. 동작은 마지막 버튼을 쓴다. 시각은 통화를 새로 만들 때만 바꿔,
+  /// 미리 만든 통화를 다시 쓰면 그 통화를 만든 버튼부터 잰다.
+  void introPressed(String introAction, {required bool createsCall}) {
     _introAction = introAction;
-    _introPressedAt ??= clock();
+    if (createsCall) {
+      _introPressedAt = clock();
+    }
   }
 
   /// 밀어서 받기 화면이 떴다.
