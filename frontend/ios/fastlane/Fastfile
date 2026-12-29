@@ -4,6 +4,20 @@
 
 default_platform(:ios)
 
+# 제출했지만 아직 끝나지 않은 App Store 심사가 있는지 확인한다.
+def review_in_progress?(app_identifier)
+  app = Spaceship::ConnectAPI::App.find(app_identifier)
+  UI.user_error!("App Store Connect에서 앱을 찾을 수 없습니다: #{app_identifier}") if app.nil?
+  !app.get_in_progress_review_submission(platform: Spaceship::ConnectAPI::Platform::IOS).nil?
+end
+
+# '이 버전의 새로운 기능' 문구. 첫 출시에는 입력할 수 없는 항목이라 출시된 버전이 있을 때만 만든다.
+def whats_new_by_locale(app_identifier, release_notes)
+  app = Spaceship::ConnectAPI::App.find(app_identifier)
+  return nil if app.get_live_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS).nil?
+  { "default" => release_notes }
+end
+
 platform :ios do
   desc "빌드를 TestFlight에 업로드하고, DEPLOY_MODE=store_submit이면 App Store 심사까지 제출한다"
   lane :deploy do
@@ -27,7 +41,11 @@ platform :ios do
       uses_non_exempt_encryption: false
     )
 
-    if deploy_mode == "store_submit"
+    if deploy_mode == "store_submit" && review_in_progress?(app_identifier)
+      # 진행 중인 심사를 취소하면 대기 순서를 잃으므로 그대로 두고 TestFlight까지만 올린다.
+      puts "::warning title=App Store 심사 제출 건너뜀::이미 진행 중인 심사가 있어 #{ENV["APP_VERSION"]}은 TestFlight까지만 올렸습니다. 심사가 끝난 뒤 deploy_mode=store_submit으로 다시 실행하세요."
+    elsif deploy_mode == "store_submit"
+      whats_new = whats_new_by_locale(app_identifier, ENV["RELEASE_NOTES"])
       deliver(
         api_key: api_key,
         ipa: ENV["IPA_PATH"],
@@ -38,7 +56,9 @@ platform :ios do
         automatic_release: false,
         force: true,
         skip_binary_upload: true,
-        skip_metadata: true,
+        # 스토어 설명 등은 App Store Connect에 입력된 값을 그대로 쓰고 '새로운 기능' 문구만 올린다.
+        skip_metadata: whats_new.nil?,
+        release_notes: whats_new,
         skip_screenshots: true,
         precheck_include_in_app_purchases: false
       )

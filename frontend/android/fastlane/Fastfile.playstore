@@ -1,6 +1,6 @@
-# teeq: Google Play 내부 테스트/프로덕션 배포용 Fastfile.
+# teeq: Google Play 내부 테스트/비공개 테스트/프로덕션 배포용 Fastfile.
 # PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml가 이 파일을 android/fastlane/Fastfile로 복사한 뒤
-# 환경변수(AAB_PATH, GOOGLE_PLAY_JSON_KEY, VERSION_NAME, VERSION_CODE, DEPLOY_MODE)를 설정하고 실행한다.
+# 환경변수(AAB_PATH, GOOGLE_PLAY_JSON_KEY, VERSION_NAME, VERSION_CODE, DEPLOY_MODE, CLOSED_TESTING_TRACK)를 설정하고 실행한다.
 
 default_platform(:android)
 
@@ -43,6 +43,34 @@ platform :android do
       skip_upload_images: true,
       skip_upload_screenshots: true,
       metadata_path: "./fastlane/metadata/android"
+    )
+
+    # 내부 테스트에 올린 빌드를 비공개 테스트로도 보낸다. Google 검토를 통과하면 비공개 테스터에게 배포된다.
+    promote_internal_to_closed_testing if deploy_mode == "store_only"
+  end
+
+  desc "내부 테스트 트랙의 빌드를 비공개 테스트 트랙으로 승격하고 Google 검토에 제출한다"
+  lane :promote_internal_to_closed_testing do
+    closed_track = ENV["CLOSED_TESTING_TRACK"].to_s.strip
+    closed_track = "alpha" if closed_track.empty?
+
+    upload_to_play_store(
+      package_name: "kr.co.teeq.app",
+      track: "internal",
+      track_promote_to: closed_track,
+      track_promote_release_status: "completed",
+      version_code: ENV["VERSION_CODE"].to_i,
+      json_key: ENV["GOOGLE_PLAY_JSON_KEY"],
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_metadata: true,
+      # 출시 노트는 내부 테스트에 올릴 때 넣은 것이 함께 넘어간다.
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      # 검토에 자동 제출하지 못했는데 성공으로 끝나는 것을 막는다.
+      changes_not_sent_for_review: false,
+      rescue_changes_not_sent_for_review: false
     )
   end
 end
