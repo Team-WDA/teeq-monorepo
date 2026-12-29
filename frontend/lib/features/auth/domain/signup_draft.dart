@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:teeq/features/auth/domain/consent_type.dart';
 
 part 'signup_draft.freezed.dart';
 
@@ -21,21 +22,19 @@ abstract class SignupDraft with _$SignupDraft {
     required SignupMode mode,
     required String email,
     required String password,
-    required bool isServiceTermsAgreed,
-    required bool isPrivacyPolicyAgreed,
+    required Set<ConsentType> agreedConsentTypes,
   }) = _SignupDraft;
 
   static const SignupDraft empty = SignupDraft(
     mode: SignupMode.firebaseSession,
     email: '',
     password: '',
-    isServiceTermsAgreed: false,
-    isPrivacyPolicyAgreed: false,
+    agreedConsentTypes: {},
   );
 
-  /// 필수 약관 두 가지에 모두 동의했는지.
+  /// 필수 동의 항목에 모두 동의했는지.
   bool get isAllRequiredConsentAgreed =>
-      isServiceTermsAgreed && isPrivacyPolicyAgreed;
+      agreedConsentTypes.containsAll(ConsentType.values);
 
   /// 비밀번호만 비운 사본. 가입을 마친 뒤 메모리에 남기지 않으려고 쓴다.
   SignupDraft withoutPassword() => copyWith(password: '');

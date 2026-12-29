@@ -74,6 +74,11 @@ class AuthControllerLoginTest {
     private static final String LOGIN_BODY = "{\"credential\":\"token\"}";
     private static final String SIGNUP_BODY = "{\"credential\":\"token\",\"nickname\":\"소연\","
         + "\"serviceTermsAgreed\":true,\"privacyPolicyAgreed\":true}";
+    private static final String TERMS = "{\"consentType\":\"SERVICE_TERMS\",\"documentVersion\":\"2.0\"}";
+    private static final String PRIVACY = "{\"consentType\":\"PRIVACY_POLICY\",\"documentVersion\":\"2.0\"}";
+    private static final String AGE = "{\"consentType\":\"AGE_OVER_FOURTEEN\"}";
+    private static final String AI_TRANSFER =
+        "{\"consentType\":\"EXTERNAL_AI_TRANSFER\",\"documentVersion\":\"2.0\"}";
 
     private AuthResponse response() {
         return new AuthResponse("access", "refresh", MEMBER_ID, "소연", false, LoginType.GOOGLE, null);
@@ -155,6 +160,30 @@ class AuthControllerLoginTest {
         assertInvalidRequest(SIGNUP_PATH, SIGNUP_BODY.replace("소연", "abc"));
         assertInvalidRequest(SIGNUP_PATH, SIGNUP_BODY.replace("\"serviceTermsAgreed\":true", "\"serviceTermsAgreed\":false"));
         assertInvalidRequest(SIGNUP_PATH, SIGNUP_BODY.replace("\"privacyPolicyAgreed\":true", "\"privacyPolicyAgreed\":false"));
+    }
+
+    private String signUpBodyWithConsents(String consents) {
+        return SIGNUP_BODY.replace("}", ",\"consents\":" + consents + "}");
+    }
+
+    @Test
+    void signUp_withAllConsents_returns201() throws Exception {
+        given(authService.signUp(any())).willReturn(response());
+
+        mockMvc.perform(post(SIGNUP_PATH).contentType(MediaType.APPLICATION_JSON)
+                .content(signUpBodyWithConsents("[" + TERMS + "," + PRIVACY + "," + AGE + "," + AI_TRANSFER + "]")))
+            .andExpect(status().isCreated());
+    }
+
+    @Test
+    void signUp_withIncompleteConsents_returns400() throws Exception {
+        assertInvalidRequest(SIGNUP_PATH, signUpBodyWithConsents("[]"));
+        assertInvalidRequest(SIGNUP_PATH, signUpBodyWithConsents("[null]"));
+        assertInvalidRequest(SIGNUP_PATH, signUpBodyWithConsents("[" + TERMS + "," + PRIVACY + "," + AGE + "]"));
+        assertInvalidRequest(SIGNUP_PATH, signUpBodyWithConsents(
+            "[" + TERMS + "," + PRIVACY + "," + AGE + "," + AI_TRANSFER + "," + TERMS + "]"));
+        assertInvalidRequest(SIGNUP_PATH, signUpBodyWithConsents(
+            "[" + TERMS.replace("2.0", "") + "," + PRIVACY + "," + AGE + "," + AI_TRANSFER + "]"));
     }
 
     @TestConfiguration(proxyBeanMethods = false)

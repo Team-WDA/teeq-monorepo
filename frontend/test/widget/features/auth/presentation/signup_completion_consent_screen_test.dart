@@ -11,6 +11,8 @@ import 'package:teeq/core/ui/button/primary_filled_button.dart';
 import 'package:teeq/core/ui/checkbox/rounded_square_checkbox.dart';
 import 'package:teeq/features/auth/presentation/signup_completion_consent_screen.dart';
 
+import '../../../../support/viewport_cases.dart';
+
 Future<void> _pumpScreen(WidgetTester tester) async {
   final router = GoRouter(
     routes: [
@@ -54,14 +56,36 @@ void main() {
     expect(_nextButtonOnPressed(tester), isNull);
   });
 
-  testWidgets('필수 항목 하나만 동의하면 다음이 비활성이다', (tester) async {
+  testWidgets('네 항목을 모두 켜야 다음이 활성이다', (tester) async {
     await _pumpScreen(tester);
 
-    await tester.tap(find.byType(RoundedSquareCheckbox).at(1));
-    await tester.pump();
+    for (var index = 1; index <= 4; index++) {
+      expect(_nextButtonOnPressed(tester), isNull);
+      await tester.tap(find.byType(RoundedSquareCheckbox).at(index));
+      await tester.pump();
+    }
 
-    expect(_nextButtonOnPressed(tester), isNull);
+    expect(_nextButtonOnPressed(tester), isNotNull);
   });
+
+  for (final viewport in viewportCases) {
+    testWidgets('외부 AI 항목과 다음 버튼이 넘치지 않는다 ${viewport.label}', (tester) async {
+      await pumpAtViewport(
+        tester,
+        viewport,
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const SignupCompletionConsentScreen(),
+          ),
+        ),
+      );
+
+      await tester.ensureVisible(find.text('[필수] 외부 AI 전송 동의'));
+      expect(find.text('다음').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('약관 문구를 탭하면 상세로 이동하고 돌아와도 체크 상태가 유지된다', (tester) async {
     await _pumpScreen(tester);
@@ -81,6 +105,8 @@ void main() {
     expect(checkboxes.map((checkbox) => checkbox.isChecked), [
       false,
       true,
+      false,
+      false,
       false,
     ]);
   });

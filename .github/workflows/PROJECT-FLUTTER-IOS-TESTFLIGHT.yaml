@@ -96,7 +96,8 @@ env:
   # ============================================
   # 📝 배포 모드 (store_only | store_prepare | store_submit)
   # ============================================
-  DEPLOY_MODE: ${{ github.event.inputs.deploy_mode || vars.IOS_DEPLOY_MODE || 'store_only' }}
+  # main push는 App Store 심사 제출까지 진행한다. 멈추려면 저장소 변수 IOS_DEPLOY_MODE를 store_only로 둔다. [teeq]
+  DEPLOY_MODE: ${{ github.event.inputs.deploy_mode || vars.IOS_DEPLOY_MODE || 'store_submit' }}
 
 jobs:
   prepare-build:

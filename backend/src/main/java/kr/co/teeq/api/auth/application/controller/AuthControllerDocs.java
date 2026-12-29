@@ -51,12 +51,14 @@ public interface AuthControllerDocs {
         description = """
             Firebase ID token을 검증하고, 닉네임과 필수 약관 동의를 받아 회원을 만든 뒤
             Access Token(1일)과 Refresh Token(30일)을 발급한다. `login`이 404 `AUTH_SIGNUP_REQUIRED`로 응답한 뒤에 호출한다.
-            토큰은 `login`과 같은 규칙으로 검증한다(폐기 여부 포함).""")
+            토큰은 `login`과 같은 규칙으로 검증한다(폐기 여부 포함).
+            `consents`는 선택이다. 보내면 회원과 함께 동의 기록을 저장하고, 보내지 않으면 기록 없이 가입되어
+            이후 `GET /api/members/me/consents`가 `consentRequired=true`를 반환한다.""")
     @SecurityRequirements
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "가입 후 로그인 성공"),
         @ApiResponse(responseCode = "400",
-            description = "`INVALID_REQUEST`: 인증 정보가 비었거나 4096자 초과, 닉네임이 비었거나 규칙 위반, 필수 약관에 동의하지 않음(`errorMessage`에 사유). `MALFORMED_REQUEST_BODY`: 요청 본문이 올바른 JSON이 아님",
+            description = "`INVALID_REQUEST`: 인증 정보가 비었거나 4096자 초과, 닉네임이 비었거나 규칙 위반, 필수 약관에 동의하지 않음, `consents`를 보냈는데 4개 항목이 하나씩 모두 있지 않거나 문서 버전이 맞지 않음(`errorMessage`에 사유). `MALFORMED_REQUEST_BODY`: 요청 본문이 올바른 JSON이 아님",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
         @ApiResponse(responseCode = "401",
             description = "`AUTH_TOKEN_INVALID`: 토큰이 위조·만료되었거나 지원하지 않는 로그인 제공자이거나 토큰에 이메일이 없거나 폐기된 토큰이거나 저장된 로그인 방식과 제공자가 다름",

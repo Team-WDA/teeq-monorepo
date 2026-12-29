@@ -36,7 +36,7 @@ public class AuthService {
 
     public AuthResponse signUp(SignUpRequest request) {
         VerifiedIdentity identity = identityVerifier.verify(request.credential());
-        return authCommandService.signUp(identity, request.nickname());
+        return authCommandService.signUp(identity, request.nickname(), request.consents());
     }
 
     @Transactional

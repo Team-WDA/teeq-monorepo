@@ -4,7 +4,7 @@
 # ===================================================================
 #
 # main 브랜치 푸시 시 Android AAB를 빌드하고
-# Play Store 내부 테스트에 자동 배포합니다.
+# Play Store 내부 테스트에 올린 뒤 비공개 테스트까지 자동 배포합니다. [teeq]
 #
 # ===================================================================
 # 🔑 필수 GitHub Secrets
@@ -27,7 +27,7 @@ on:
   workflow_dispatch:
     inputs:
       deploy_mode:
-        description: "배포 모드 (store_only=internal까지 / store_prepare=production draft / store_submit=심사 자동등록)"
+        description: "배포 모드 (store_only=internal+비공개 테스트까지 / store_prepare=production draft / store_submit=심사 자동등록)"
         required: false
         default: "store_only"
         type: choice
@@ -51,6 +51,8 @@ env:
   FLUTTER_PROJECT_DIR: "frontend"
   # 배포 모드 (store_only | store_prepare | store_submit)
   DEPLOY_MODE: ${{ github.event.inputs.deploy_mode || vars.ANDROID_DEPLOY_MODE || 'store_only' }}
+  # 비공개 테스트 트랙 이름. 기본 비공개 트랙은 alpha이고, 직접 만든 트랙이면 저장소 변수로 바꾼다. [teeq]
+  CLOSED_TESTING_TRACK: ${{ vars.ANDROID_CLOSED_TESTING_TRACK || 'alpha' }}
 
 jobs:
   prepare-build:
@@ -713,12 +715,12 @@ jobs:
       - name: Notify Play Store Upload Success
         if: success()
         run: |
-          echo "✅ Play Store 내부 테스트 배포 성공!"
+          echo "✅ Play Store 배포 성공! (배포 모드: ${{ env.DEPLOY_MODE }})"
           echo "버전: ${{ needs.prepare-build.outputs.version }} (${{ needs.prepare-build.outputs.version_code }})"
           echo "커밋: ${{ github.sha }}"
           echo ""
           echo "📱 테스터 확인 방법:"
-          echo "1. Play Console → 테스트 및 출시 → 내부 테스트"
+          echo "1. Play Console → 테스트 및 출시 → 내부 테스트 / 비공개 테스트(Google 검토 후 배포)"
           echo "2. 테스터에게 테스트 링크 공유"
           # Play Console URL은 프로젝트별로 다르므로 별도 설정 필요
 

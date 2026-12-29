@@ -33,6 +33,24 @@ class ErrorHandler {
   final Ref _ref;
 
   void handle(Object error, {bool blocking = false}) {
+    _present(error, (exception) => classify(exception, blocking: blocking));
+  }
+
+  /// 입력한 내용을 지키며 다시 시도하게 해야 하는 화면의 오류. 네트워크·서버 오류도 오류 페이지로
+  /// 옮기지 않고 토스트로 알린다. 인증 오류는 [handle]과 같게 로그아웃한다.
+  void handleOnCurrentScreen(Object error) {
+    _present(error, (exception) {
+      final presentation = classify(exception);
+      return presentation == ErrorPresentation.errorPage
+          ? ErrorPresentation.toast
+          : presentation;
+    });
+  }
+
+  void _present(
+    Object error,
+    ErrorPresentation Function(AppException exception) classifyException,
+  ) {
     // 사용자가 취소한 요청은 오류가 아니다.
     if (error is DioException && error.type == DioExceptionType.cancel) {
       return;
@@ -52,7 +70,7 @@ class ErrorHandler {
           error: error,
         );
 
-    switch (classify(exception, blocking: blocking)) {
+    switch (classifyException(exception)) {
       case ErrorPresentation.toast:
         _ref.read(toastControllerProvider.notifier).show(exception.userMessage);
       case ErrorPresentation.errorPage:

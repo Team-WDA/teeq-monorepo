@@ -9,6 +9,8 @@ import 'package:teeq/core/error/error_handler.dart';
 import 'package:teeq/features/auth/data/auth_repository_impl.dart';
 import 'package:teeq/features/auth/data/firebase_auth_credential_provider.dart';
 import 'package:teeq/features/auth/domain/auth_flow.dart';
+import 'package:teeq/features/auth/presentation/missing_consent_types_controller.dart';
+import 'package:teeq/features/my_page/data/legal_document_loader.dart';
 
 part 'auth_flow_provider.g.dart';
 
@@ -34,6 +36,10 @@ AuthFlow authFlow(Ref ref) {
     isEmailAlreadyInUse: isEmailAlreadyInUseError,
     isInvalidCredentials: isInvalidCredentialsError,
     isDefinitiveSignupRejection: isDefinitiveSignupRejectionError,
+    readLegalDocumentVersion: (type) async =>
+        (await ref.read(legalDocumentLoaderProvider).load(type)).version,
+    updateMissingConsentTypes: (types) =>
+        ref.read(missingConsentTypesControllerProvider.notifier).update(types),
   );
 }
 

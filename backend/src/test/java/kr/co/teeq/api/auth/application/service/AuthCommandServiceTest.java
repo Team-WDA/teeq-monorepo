@@ -6,13 +6,18 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import kr.co.teeq.api.auth.application.dto.response.AuthResponse;
 import kr.co.teeq.api.auth.core.port.VerifiedIdentity;
 import kr.co.teeq.api.common.core.exception.CustomException;
 import kr.co.teeq.api.common.core.exception.ErrorCode;
+import kr.co.teeq.api.member.application.dto.request.MemberConsentItemRequest;
+import kr.co.teeq.api.member.application.service.MemberConsentService;
+import kr.co.teeq.api.member.core.constant.ConsentType;
 import kr.co.teeq.api.member.core.constant.LoginType;
 import kr.co.teeq.api.member.core.entity.Member;
 import kr.co.teeq.api.member.core.repository.MemberRepository;
@@ -35,6 +40,9 @@ class AuthCommandServiceTest {
 
     @Mock
     private MemberRepository memberRepository;
+
+    @Mock
+    private MemberConsentService memberConsentService;
 
     @Mock
     private AuthTokenIssuer authTokenIssuer;
@@ -98,7 +106,7 @@ class AuthCommandServiceTest {
         given(memberRepository.saveAndFlush(any(Member.class))).willAnswer(invocation -> invocation.getArgument(0));
         given(authTokenIssuer.issue(any(Member.class))).willReturn(RESPONSE);
 
-        AuthResponse response = authCommandService.signUp(IDENTITY, NICKNAME);
+        AuthResponse response = authCommandService.signUp(IDENTITY, NICKNAME, null);
 
         ArgumentCaptor<Member> captor = ArgumentCaptor.forClass(Member.class);
         verify(memberRepository).saveAndFlush(captor.capture());
@@ -110,6 +118,23 @@ class AuthCommandServiceTest {
         assertThat(saved.isServiceTermsAgreed()).isTrue();
         assertThat(saved.isPrivacyPolicyAgreed()).isTrue();
         assertThat(response).isEqualTo(RESPONSE);
+        // 동의 목록을 보내지 않는 이전 버전 앱은 동의 기록 없이 가입된다
+        verifyNoInteractions(memberConsentService);
+    }
+
+    @Test
+    void signUp_withConsents_recordsConsentsForSavedMember() {
+        List<MemberConsentItemRequest> consents =
+            List.of(new MemberConsentItemRequest(ConsentType.AGE_OVER_FOURTEEN, null));
+        Member saved = Member.createMember(LoginType.GOOGLE, "uid-1", "soyeon@teeq.com", NICKNAME);
+        stubNoExistingMember();
+        given(memberRepository.findByNicknameIgnoreCaseAndDeletedFalse(NICKNAME)).willReturn(Optional.empty());
+        given(memberRepository.saveAndFlush(any(Member.class))).willReturn(saved);
+        given(authTokenIssuer.issue(saved)).willReturn(RESPONSE);
+
+        assertThat(authCommandService.signUp(IDENTITY, NICKNAME, consents)).isEqualTo(RESPONSE);
+
+        verify(memberConsentService).record(saved, consents);
     }
 
     @Test
@@ -118,7 +143,7 @@ class AuthCommandServiceTest {
         given(memberRepository.findByFirebaseUidAndDeletedFalse("uid-1"))
             .willReturn(Optional.of(existing));
 
-        assertThatThrownBy(() -> authCommandService.signUp(IDENTITY, "다른닉"))
+        assertThatThrownBy(() -> authCommandService.signUp(IDENTITY, "다른닉", null))
             .satisfies(thrown -> assertErrorCode(thrown, ErrorCode.STATE_CONFLICT));
         verify(memberRepository, never()).saveAndFlush(any());
     }
@@ -129,7 +154,7 @@ class AuthCommandServiceTest {
         given(memberRepository.findByNicknameIgnoreCaseAndDeletedFalse(NICKNAME))
             .willReturn(Optional.of(Member.createMember(LoginType.APPLE, "uid-9", "other@teeq.com", NICKNAME)));
 
-        assertThatThrownBy(() -> authCommandService.signUp(IDENTITY, NICKNAME))
+        assertThatThrownBy(() -> authCommandService.signUp(IDENTITY, NICKNAME, null))
             .satisfies(thrown -> assertErrorCode(thrown, ErrorCode.DUPLICATE_NICKNAME));
         verify(memberRepository, never()).saveAndFlush(any());
     }
@@ -141,7 +166,7 @@ class AuthCommandServiceTest {
         given(memberRepository.saveAndFlush(any(Member.class))).willThrow(new DataIntegrityViolationException(
             "violation", new RuntimeException("duplicate key value violates unique constraint \"uq_member_firebase_uid_active\"")));
 
-        assertThatThrownBy(() -> authCommandService.signUp(IDENTITY, NICKNAME))
+        assertThatThrownBy(() -> authCommandService.signUp(IDENTITY, NICKNAME, null))
             .satisfies(thrown -> assertErrorCode(thrown, ErrorCode.STATE_CONFLICT));
     }
 
@@ -152,7 +177,7 @@ class AuthCommandServiceTest {
         given(memberRepository.saveAndFlush(any(Member.class))).willThrow(new DataIntegrityViolationException(
             "violation", new RuntimeException("duplicate key value violates unique constraint \"uq_member_nickname_active\"")));
 
-        assertThatThrownBy(() -> authCommandService.signUp(IDENTITY, NICKNAME))
+        assertThatThrownBy(() -> authCommandService.signUp(IDENTITY, NICKNAME, null))
             .satisfies(thrown -> assertErrorCode(thrown, ErrorCode.DUPLICATE_NICKNAME));
     }
 
@@ -163,7 +188,7 @@ class AuthCommandServiceTest {
         given(memberRepository.saveAndFlush(any(Member.class))).willThrow(new DataIntegrityViolationException(
             "violation", new RuntimeException("null value in column")));
 
-        assertThatThrownBy(() -> authCommandService.signUp(IDENTITY, NICKNAME))
+        assertThatThrownBy(() -> authCommandService.signUp(IDENTITY, NICKNAME, null))
             .isInstanceOf(DataIntegrityViolationException.class);
     }
 

@@ -15,6 +15,8 @@ class LegalDocumentLoader {
   static String assetPathOf(LegalDocumentType type) => switch (type) {
     LegalDocumentType.serviceTerms => 'assets/legal/service_terms.json',
     LegalDocumentType.privacyPolicy => 'assets/legal/privacy_policy.json',
+    LegalDocumentType.externalAiTransfer =>
+      'assets/legal/external_ai_transfer.json',
   };
 
   /// 자산이 없거나 형식이 틀리면 예외를 그대로 던진다(화면이 중앙 오류 처리로 넘긴다).

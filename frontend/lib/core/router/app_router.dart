@@ -13,6 +13,8 @@ import 'package:teeq/features/app_update/presentation/app_update_controller.dart
 import 'package:teeq/features/app_update/presentation/update_required_screen.dart';
 import 'package:teeq/features/auth/presentation/email_login_screen.dart';
 import 'package:teeq/features/auth/presentation/email_signup_credentials_screen.dart';
+import 'package:teeq/features/auth/presentation/existing_member_consent_screen.dart';
+import 'package:teeq/features/auth/presentation/missing_consent_types_controller.dart';
 import 'package:teeq/features/auth/presentation/signup_completion_consent_screen.dart';
 import 'package:teeq/features/auth/presentation/signup_nickname_screen.dart';
 import 'package:teeq/features/auth/presentation/welcome_screen.dart';
@@ -53,6 +55,9 @@ GoRouter appRouter(Ref ref) {
   ref.listen(currentMemberControllerProvider, (previous, next) {
     refreshNotifier.value++;
   });
+  ref.listen(missingConsentTypesControllerProvider, (previous, next) {
+    refreshNotifier.value++;
+  });
   ref.listen(splashMinimumDisplayControllerProvider, (previous, next) {
     refreshNotifier.value++;
   });
@@ -87,6 +92,9 @@ GoRouter appRouter(Ref ref) {
         splashMinimumDisplayControllerProvider,
       ),
       isUpdateRequired: ref.read(appUpdateControllerProvider) != null,
+      isConsentRequired: ref
+          .read(missingConsentTypesControllerProvider)
+          .isNotEmpty,
     ),
     routes: [
       GoRoute(
@@ -154,6 +162,10 @@ GoRouter appRouter(Ref ref) {
         path: AppRoutes.signupCompletion,
         builder: (context, state) => const SignupCompletionConsentScreen(),
       ),
+      GoRoute(
+        path: AppRoutes.existingMemberConsent,
+        builder: (context, state) => const ExistingMemberConsentScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         // 탭 화면은 MainTabShellScreen이 직접 기록하므로 루트 observer의 중복 기록을 막는다.
         notifyRootObserver: false,
@@ -200,6 +212,12 @@ GoRouter appRouter(Ref ref) {
         path: AppRoutes.privacyPolicy,
         builder: (context, state) =>
             const LegalDocumentScreen(type: LegalDocumentType.privacyPolicy),
+      ),
+      GoRoute(
+        path: AppRoutes.externalAiTransfer,
+        builder: (context, state) => const LegalDocumentScreen(
+          type: LegalDocumentType.externalAiTransfer,
+        ),
       ),
       GoRoute(
         path: AppRoutes.bugReport,

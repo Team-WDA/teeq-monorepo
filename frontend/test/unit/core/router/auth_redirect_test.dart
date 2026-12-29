@@ -35,6 +35,7 @@ void main() {
               AppRoutes.error,
               isSplashMinimumDisplayElapsed: true,
               isUpdateRequired: false,
+              isConsentRequired: false,
             ),
             isNull,
           );
@@ -50,6 +51,7 @@ void main() {
           AppRoutes.home,
           isSplashMinimumDisplayElapsed: true,
           isUpdateRequired: false,
+          isConsentRequired: false,
         ),
         AppRoutes.splash,
       );
@@ -60,6 +62,7 @@ void main() {
           AppRoutes.welcome,
           isSplashMinimumDisplayElapsed: true,
           isUpdateRequired: false,
+          isConsentRequired: false,
         ),
         AppRoutes.splash,
       );
@@ -70,6 +73,7 @@ void main() {
           AppRoutes.splash,
           isSplashMinimumDisplayElapsed: true,
           isUpdateRequired: false,
+          isConsentRequired: false,
         ),
         isNull,
       );
@@ -88,6 +92,7 @@ void main() {
             location,
             isSplashMinimumDisplayElapsed: true,
             isUpdateRequired: false,
+            isConsentRequired: false,
           ),
           AppRoutes.welcome,
         );
@@ -108,6 +113,7 @@ void main() {
             location,
             isSplashMinimumDisplayElapsed: true,
             isUpdateRequired: false,
+            isConsentRequired: false,
           ),
           isNull,
         );
@@ -131,6 +137,7 @@ void main() {
             location,
             isSplashMinimumDisplayElapsed: true,
             isUpdateRequired: false,
+            isConsentRequired: false,
           ),
           AppRoutes.onboarding,
         );
@@ -152,6 +159,7 @@ void main() {
             location,
             isSplashMinimumDisplayElapsed: true,
             isUpdateRequired: false,
+            isConsentRequired: false,
           ),
           isNull,
         );
@@ -166,6 +174,7 @@ void main() {
           AppRoutes.onboarding,
           isSplashMinimumDisplayElapsed: true,
           isUpdateRequired: false,
+          isConsentRequired: false,
         ),
         AppRoutes.home,
       );
@@ -185,6 +194,7 @@ void main() {
             location,
             isSplashMinimumDisplayElapsed: true,
             isUpdateRequired: false,
+            isConsentRequired: false,
           ),
           isNull,
         );
@@ -206,6 +216,7 @@ void main() {
             location,
             isSplashMinimumDisplayElapsed: true,
             isUpdateRequired: false,
+            isConsentRequired: false,
           ),
           AppRoutes.home,
         );
@@ -218,6 +229,7 @@ void main() {
             location,
             isSplashMinimumDisplayElapsed: true,
             isUpdateRequired: false,
+            isConsentRequired: false,
           ),
           isNull,
         );
@@ -232,6 +244,7 @@ void main() {
           AppRoutes.onboarding,
           isSplashMinimumDisplayElapsed: true,
           isUpdateRequired: false,
+          isConsentRequired: false,
         ),
         AppRoutes.home,
       );
@@ -242,6 +255,7 @@ void main() {
           AppRoutes.characterResult,
           isSplashMinimumDisplayElapsed: true,
           isUpdateRequired: false,
+          isConsentRequired: false,
         ),
         isNull,
       );
@@ -260,6 +274,7 @@ void main() {
                 AppRoutes.splash,
                 isSplashMinimumDisplayElapsed: false,
                 isUpdateRequired: false,
+                isConsentRequired: false,
               ),
               isNull,
             );
@@ -277,6 +292,7 @@ void main() {
                 AppRoutes.error,
                 isSplashMinimumDisplayElapsed: false,
                 isUpdateRequired: false,
+                isConsentRequired: false,
               ),
               isNull,
             );
@@ -293,6 +309,7 @@ void main() {
               location,
               isSplashMinimumDisplayElapsed: false,
               isUpdateRequired: false,
+              isConsentRequired: false,
             ),
             AppRoutes.splash,
           );
@@ -307,6 +324,7 @@ void main() {
             AppRoutes.home,
             isSplashMinimumDisplayElapsed: false,
             isUpdateRequired: false,
+            isConsentRequired: false,
           ),
           AppRoutes.welcome,
         );
@@ -317,6 +335,7 @@ void main() {
             AppRoutes.onboarding,
             isSplashMinimumDisplayElapsed: false,
             isUpdateRequired: false,
+            isConsentRequired: false,
           ),
           AppRoutes.home,
         );
@@ -336,6 +355,7 @@ void main() {
             location,
             isSplashMinimumDisplayElapsed: true,
             isUpdateRequired: false,
+            isConsentRequired: false,
           ),
           AppRoutes.home,
         );
@@ -347,6 +367,7 @@ void main() {
           AppRoutes.home,
           isSplashMinimumDisplayElapsed: true,
           isUpdateRequired: false,
+          isConsentRequired: false,
         ),
         isNull,
       );
@@ -376,6 +397,7 @@ void main() {
                   location,
                   isSplashMinimumDisplayElapsed: true,
                   isUpdateRequired: true,
+                  isConsentRequired: false,
                 ),
                 AppRoutes.updateRequired,
                 reason: '$status $member $location',
@@ -395,6 +417,7 @@ void main() {
                 AppRoutes.updateRequired,
                 isSplashMinimumDisplayElapsed: true,
                 isUpdateRequired: true,
+                isConsentRequired: false,
               ),
               isNull,
             );
@@ -410,6 +433,7 @@ void main() {
             AppRoutes.error,
             isSplashMinimumDisplayElapsed: true,
             isUpdateRequired: true,
+            isConsentRequired: false,
           ),
           isNull,
         );
@@ -423,10 +447,105 @@ void main() {
             AppRoutes.splash,
             isSplashMinimumDisplayElapsed: false,
             isUpdateRequired: true,
+            isConsentRequired: false,
           ),
           AppRoutes.updateRequired,
         );
       });
+    });
+  });
+
+  group('기존 회원 동의', () {
+    String? redirect(
+      String location, {
+      AuthStatus status = AuthStatus.signedIn,
+      Member? member = _memberWithCharacter,
+      bool isSplashMinimumDisplayElapsed = true,
+      bool isUpdateRequired = false,
+      bool isConsentRequired = true,
+    }) => authRedirect(
+      status,
+      member,
+      location,
+      isSplashMinimumDisplayElapsed: isSplashMinimumDisplayElapsed,
+      isUpdateRequired: isUpdateRequired,
+      isConsentRequired: isConsentRequired,
+    );
+
+    test('동의가 필요하면 어느 위치에서든 동의 화면으로 보낸다', () {
+      for (final location in [
+        AppRoutes.splash,
+        AppRoutes.welcome,
+        AppRoutes.login,
+        AppRoutes.home,
+        AppRoutes.myPage,
+        AppRoutes.call,
+        AppRoutes.feedbackClosingLocation('call-1'),
+        AppRoutes.onboarding,
+      ]) {
+        expect(redirect(location), AppRoutes.existingMemberConsent);
+      }
+    });
+
+    test('동의 화면과 상세 문서에는 머문다', () {
+      for (final location in [
+        AppRoutes.existingMemberConsent,
+        AppRoutes.serviceTerms,
+        AppRoutes.privacyPolicy,
+        AppRoutes.externalAiTransfer,
+      ]) {
+        expect(redirect(location), isNull);
+      }
+    });
+
+    test('캐릭터가 없는 회원도 온보딩보다 동의가 먼저다', () {
+      expect(
+        redirect(AppRoutes.onboarding, member: _memberWithoutCharacter),
+        AppRoutes.existingMemberConsent,
+      );
+      expect(
+        redirect(
+          AppRoutes.existingMemberConsent,
+          member: _memberWithoutCharacter,
+          isConsentRequired: false,
+        ),
+        AppRoutes.onboarding,
+      );
+    });
+
+    test('동의를 마치면 홈으로 보낸다', () {
+      expect(
+        redirect(AppRoutes.existingMemberConsent, isConsentRequired: false),
+        AppRoutes.home,
+      );
+    });
+
+    test('강제 업데이트가 동의보다 먼저다', () {
+      expect(
+        redirect(AppRoutes.existingMemberConsent, isUpdateRequired: true),
+        AppRoutes.updateRequired,
+      );
+    });
+
+    test('스플래시 최소 노출 시간은 그대로 지킨다', () {
+      expect(
+        redirect(AppRoutes.splash, isSplashMinimumDisplayElapsed: false),
+        isNull,
+      );
+    });
+
+    test('로그아웃되면 동의 화면에서 시작 화면으로 보낸다', () {
+      expect(
+        redirect(AppRoutes.existingMemberConsent, status: AuthStatus.signedOut),
+        AppRoutes.welcome,
+      );
+    });
+
+    test('로그아웃 상태의 가입 화면에서 외부 AI 전송 안내를 볼 수 있다', () {
+      expect(
+        redirect(AppRoutes.externalAiTransfer, status: AuthStatus.signedOut),
+        isNull,
+      );
     });
   });
 }

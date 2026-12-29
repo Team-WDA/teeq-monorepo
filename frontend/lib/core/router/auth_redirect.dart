@@ -8,6 +8,7 @@ import 'package:teeq/core/router/app_routes.dart';
 /// 캐릭터가 없는 회원은 `/onboarding/**` 밖의 모든 위치에서 온보딩으로 보낸다.
 /// 스플래시 최소 노출 시간이 지나기 전에는 로그인 상태와 무관하게 `/splash`에 머문다.
 /// 복원이 더 오래 걸려 이미 지난 뒤라면 영향이 없다.
+/// 받지 못한 동의가 있는 회원은 온보딩·홈보다 먼저 `/existing-member-consent`로 보내고, 상세 문서만 열 수 있다.
 /// 앱 업데이트가 필요하면(`/error` 제외) 로그인 상태와 무관하게 `/update-required`에만 머문다.
 String? authRedirect(
   AuthStatus status,
@@ -15,6 +16,7 @@ String? authRedirect(
   String location, {
   required bool isSplashMinimumDisplayElapsed,
   required bool isUpdateRequired,
+  required bool isConsentRequired,
 }) {
   if (location == AppRoutes.error) {
     return null;
@@ -33,6 +35,11 @@ String? authRedirect(
     case AuthStatus.signedOut:
       return _signedOutLocations.contains(location) ? null : AppRoutes.welcome;
     case AuthStatus.signedIn:
+      if (isConsentRequired) {
+        return _consentRequiredLocations.contains(location)
+            ? null
+            : AppRoutes.existingMemberConsent;
+      }
       if (member != null && !member.hasAiCharacter) {
         return _isOnboardingLocation(location) ? null : AppRoutes.onboarding;
       }
@@ -48,6 +55,14 @@ bool _isOnboardingLocation(String location) =>
     location == AppRoutes.onboarding ||
     location.startsWith('${AppRoutes.onboarding}/');
 
+/// 받지 못한 동의가 있는 회원이 머물 수 있는 위치. 동의 화면과 그 화면이 여는 상세 문서다.
+const _consentRequiredLocations = {
+  AppRoutes.existingMemberConsent,
+  AppRoutes.serviceTerms,
+  AppRoutes.privacyPolicy,
+  AppRoutes.externalAiTransfer,
+};
+
 /// 로그아웃 상태에서 머물 수 있는 위치.
 const _signedOutLocations = {
   AppRoutes.welcome,
@@ -57,6 +72,7 @@ const _signedOutLocations = {
   AppRoutes.signupNickname,
   AppRoutes.serviceTerms,
   AppRoutes.privacyPolicy,
+  AppRoutes.externalAiTransfer,
 };
 
 /// 로그인한 완료 회원이 머물 필요가 없어 홈으로 보내는 진입 위치.
@@ -71,4 +87,5 @@ const _signedInEntryLocations = {
   AppRoutes.login,
   AppRoutes.signup,
   AppRoutes.signupCompletion,
+  AppRoutes.existingMemberConsent,
 };

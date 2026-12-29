@@ -6,8 +6,11 @@ import 'package:teeq/core/auth/sign_in_result.dart';
 import 'package:teeq/core/auth/token_storage.dart';
 import 'package:teeq/features/auth/domain/auth_credential_provider.dart';
 import 'package:teeq/features/auth/domain/auth_repository.dart';
+import 'package:teeq/features/auth/domain/consent_agreement.dart';
+import 'package:teeq/features/auth/domain/consent_type.dart';
 import 'package:teeq/features/auth/domain/profile_image_file.dart';
 import 'package:teeq/features/auth/domain/signup_draft.dart';
+import 'package:teeq/features/my_page/domain/legal_document.dart';
 
 /// 로그인 시도의 결과. 취소와 가입 필요는 오류가 아니라 화면이 분기할 결과다.
 enum SignInOutcome {
@@ -45,7 +48,12 @@ class AuthFlow {
     required this._isEmailAlreadyInUse,
     required this._isInvalidCredentials,
     required this._isDefinitiveSignupRejection,
+    required this._readLegalDocumentVersion,
+    required this._updateMissingConsentTypes,
   });
+
+  /// 로그인 전에 동의 상태를 기다리는 최대 시간. 넘으면 확인하지 못한 것으로 보고 앱을 막지 않는다.
+  static const Duration consentStatusTimeout = Duration(seconds: 5);
 
   final AuthRepository _repository;
   final AuthCredentialProvider _credentialProvider;
@@ -72,6 +80,34 @@ class AuthFlow {
   /// 네트워크 오류, 5xx, 409(닉네임 중복·이미 가입)는 확정 실패가 아니다.
   final bool Function(Object error) _isDefinitiveSignupRejection;
 
+  /// 앱에 들어 있는 약관 문서의 버전을 읽는다. 동의 기록에 그대로 남긴다.
+  final Future<String> Function(LegalDocumentType type)
+  _readLegalDocumentVersion;
+
+  /// 로그인할 회원에게 아직 받지 못한 동의 항목을 알린다. 비어 있지 않으면 동의 화면이 열린다.
+  final void Function(Set<ConsentType> types) _updateMissingConsentTypes;
+
+  /// 가장 최근에 시작한 로그인 시도(복원, 로그인, 가입)의 번호.
+  int _latestAttempt = 0;
+
+  /// 세션을 차지한 시도의 번호. 이보다 먼저 시작한 시도의 늦은 결과는 버린다.
+  int _sessionOwnerAttempt = 0;
+
+  int _startAttempt() => ++_latestAttempt;
+
+  /// [attempt]가 세션을 차지한다. 더 늦게 시작한 시도가 이미 차지했거나 그 사이 로그아웃했으면 false다.
+  /// 시작할 때가 아니라 결과가 왔을 때 차지하므로, 뒤 시도가 취소되거나 실패해도 앞 시도는 살아 있다.
+  bool _claimSession(int attempt) {
+    if (attempt < _sessionOwnerAttempt) {
+      return false;
+    }
+    _sessionOwnerAttempt = attempt;
+    return true;
+  }
+
+  /// 로그아웃할 때 진행 중이던 시도의 결과를 모두 버리게 한다.
+  void _discardPendingAttempts() => _sessionOwnerAttempt = _startAttempt();
+
   /// 앱 시작 시 저장된 토큰으로 로그인 상태를 복원한다. 이미 복원된 뒤에는 아무것도 하지 않는다.
   /// 실패하면 상태와 토큰을 그대로 두고 오류만 알린다(오프라인 시작이 토큰을 지우면 안 된다).
   /// 저장된 토큰이 없으면 남아 있을 수 있는 Firebase·Google 세션도 함께 정리한다.
@@ -79,6 +115,7 @@ class AuthFlow {
     if (_readStatus() != AuthStatus.unknown) {
       return;
     }
+    final attempt = _startAttempt();
     try {
       final tokens = await _tokenStorage.read();
       if (tokens == null) {
@@ -87,7 +124,9 @@ class AuthFlow {
         return;
       }
       final member = await _repository.fetchMe();
-      await _session.restored(member);
+      if (_claimSession(attempt)) {
+        await _openSessionAfterConsentCheck(member, attempt);
+      }
     } on Exception catch (error) {
       _reportError(error, blocking: true);
     }
@@ -113,6 +152,7 @@ class AuthFlow {
   Future<SignInOutcome> _signInWith(
     Future<String> Function() requestCredential,
   ) async {
+    final attempt = _startAttempt();
     final String credential;
     try {
       credential = await requestCredential();
@@ -128,9 +168,68 @@ class AuthFlow {
       }
       rethrow;
     }
-    await _session.signIn(result);
+    await _signInExistingMember(result, attempt);
     return SignInOutcome.signedIn;
   }
+
+  /// 이미 가입된 회원으로 로그인한다. 동의 상태 조회에 토큰이 필요하므로 토큰부터 저장한다.
+  Future<void> _signInExistingMember(SignInResult result, int attempt) async {
+    if (!_claimSession(attempt)) {
+      return;
+    }
+    await _tokenStorage.save(result.tokens);
+    await _openSessionAfterConsentCheck(result.member, attempt);
+  }
+
+  /// 누락된 동의를 확인한 뒤 로그인 상태로 바꾼다. 홈이 먼저 보였다가 동의 화면으로 바뀌지 않게 하려는 순서다.
+  /// 확인하는 사이 토큰이 거절되어 세션이 끝났거나, 로그아웃했거나, 다른 로그인이 세션을 차지했으면
+  /// 아무것도 바꾸지 않는다. 확인 중 토큰이 갱신될 수 있어 토큰 값이 아니라 시도 번호로 판단한다.
+  Future<void> _openSessionAfterConsentCheck(Member member, int attempt) async {
+    final missingConsentTypes = await _fetchMissingConsentTypesOrEmpty();
+    final isSessionEnded = await _tokenStorage.read() == null;
+    if (isSessionEnded || attempt != _sessionOwnerAttempt) {
+      return;
+    }
+    _updateMissingConsentTypes(missingConsentTypes);
+    await _session.restored(member);
+  }
+
+  /// 조회에 실패하면(네트워크, 5xx, 이 API가 없는 이전 서버의 404 등) 빈 목록으로 다뤄 앱을 막지 않는다.
+  /// 다음 로그인이나 앱 실행 때 다시 확인한다.
+  Future<Set<ConsentType>> _fetchMissingConsentTypesOrEmpty() async {
+    try {
+      return await _repository.fetchMissingConsentTypes().timeout(
+        consentStatusTimeout,
+      );
+    } on Object {
+      return const {};
+    }
+  }
+
+  /// 기존 회원에게 [types] 동의를 받아 기록한다. 실패하면 예외를 그대로 던지고 누락 상태를 유지한다.
+  /// 응답을 기다리는 사이 세션이 바뀌었다면 결과를 버린다.
+  Future<void> agreeToConsents(Set<ConsentType> types) async {
+    final requestedMemberId = _session.currentMember?.memberId;
+    final remainingTypes = await _repository.agreeToConsents(
+      await _createConsentAgreements(types),
+    );
+    if (_isStillCurrent(requestedMemberId)) {
+      _updateMissingConsentTypes(remainingTypes);
+    }
+  }
+
+  Future<List<ConsentAgreement>> _createConsentAgreements(
+    Set<ConsentType> types,
+  ) async => [
+    for (final type in types)
+      ConsentAgreement(
+        type: type,
+        documentVersion: switch (type.document) {
+          null => null,
+          final document => await _readLegalDocumentVersion(document),
+        },
+      ),
+  ];
 
   /// 약관 동의와 닉네임으로 가입을 마치고 로그인한다. 가입 방식은 [draft]의 모드가 정한다.
   ///
@@ -146,23 +245,34 @@ class AuthFlow {
     required SignupDraft draft,
     required String nickname,
   }) async {
+    final attempt = _startAttempt();
+    // 문서를 읽지 못하면 Firebase 계정을 만들기 전에 멈춘다.
+    final consents = await _createConsentAgreements(draft.agreedConsentTypes);
     switch (draft.mode) {
       case SignupMode.firebaseSession:
         await _signUpWithCredential(
           credential: await _credentialProvider.fetchLatestIdToken(),
-          draft: draft,
+          consents: consents,
           nickname: nickname,
           isAccountCreatedByThisAttempt: false,
+          attempt: attempt,
         );
         return SignupOutcome.signedIn;
       case SignupMode.emailSignup:
-        return _completeEmailSignup(draft: draft, nickname: nickname);
+        return _completeEmailSignup(
+          draft: draft,
+          consents: consents,
+          nickname: nickname,
+          attempt: attempt,
+        );
     }
   }
 
   Future<SignupOutcome> _completeEmailSignup({
     required SignupDraft draft,
+    required List<ConsentAgreement> consents,
     required String nickname,
+    required int attempt,
   }) async {
     if (!await _repository.checkNicknameAvailability(nickname: nickname)) {
       return SignupOutcome.nicknameUnavailable;
@@ -179,16 +289,19 @@ class AuthFlow {
       }
       await _recoverExistingEmailAccount(
         draft: draft,
+        consents: consents,
         nickname: nickname,
         emailAlreadyInUseError: error,
+        attempt: attempt,
       );
       return SignupOutcome.signedIn;
     }
     await _signUpWithCredential(
       credential: credential,
-      draft: draft,
+      consents: consents,
       nickname: nickname,
       isAccountCreatedByThisAttempt: true,
+      attempt: attempt,
     );
     return SignupOutcome.signedIn;
   }
@@ -199,8 +312,10 @@ class AuthFlow {
   /// 로그인에 성공하면 서버 회원이 있는 경우 그대로 로그인하고, 없으면 중단됐던 가입을 마무리한다.
   Future<void> _recoverExistingEmailAccount({
     required SignupDraft draft,
+    required List<ConsentAgreement> consents,
     required String nickname,
     required Object emailAlreadyInUseError,
+    required int attempt,
   }) async {
     final String credential;
     try {
@@ -223,32 +338,36 @@ class AuthFlow {
       }
       await _signUpWithCredential(
         credential: credential,
-        draft: draft,
+        consents: consents,
         nickname: nickname,
         isAccountCreatedByThisAttempt: false,
+        attempt: attempt,
       );
       return;
     }
-    await _session.signIn(result);
+    await _signInExistingMember(result, attempt);
   }
 
   Future<void> _signUpWithCredential({
     required String credential,
-    required SignupDraft draft,
+    required List<ConsentAgreement> consents,
     required String nickname,
     required bool isAccountCreatedByThisAttempt,
+    required int attempt,
   }) async {
     final SignInResult result;
     try {
       result = await _repository.signUp(
         credential: credential,
         nickname: nickname,
-        serviceTermsAgreed: draft.isServiceTermsAgreed,
-        privacyPolicyAgreed: draft.isPrivacyPolicyAgreed,
+        consents: consents,
       );
     } on Object catch (error) {
       if (_isStateConflict(error)) {
-        await _session.signIn(await _repository.login(credential: credential));
+        await _signInExistingMember(
+          await _repository.login(credential: credential),
+          attempt,
+        );
         return;
       }
       if (isAccountCreatedByThisAttempt &&
@@ -257,6 +376,11 @@ class AuthFlow {
       }
       rethrow;
     }
+    if (!_claimSession(attempt)) {
+      return;
+    }
+    // 방금 가입하며 모든 항목에 동의했으므로 다시 묻지 않는다.
+    _updateMissingConsentTypes(const {});
     await _session.signIn(result);
   }
 
@@ -335,6 +459,7 @@ class AuthFlow {
       }
     }
     await _repository.deleteAccount();
+    _discardPendingAttempts();
     beforeSigningOut?.call();
     await _clearCredentialSession();
     await _session.signOut();
@@ -343,6 +468,7 @@ class AuthFlow {
 
   /// 서버 로그아웃 실패는 무시하고 로컬 세션은 항상 지운다.
   Future<void> logout() async {
+    _discardPendingAttempts();
     try {
       await _repository.logout();
     } on Exception {

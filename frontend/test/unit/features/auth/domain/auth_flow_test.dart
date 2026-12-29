@@ -18,10 +18,13 @@ import 'package:teeq/core/error/error_code.dart';
 import 'package:teeq/features/auth/data/auth_repository_impl.dart';
 import 'package:teeq/features/auth/data/firebase_auth_credential_provider.dart';
 import 'package:teeq/features/auth/domain/auth_flow.dart';
+import 'package:teeq/features/auth/domain/consent_agreement.dart';
+import 'package:teeq/features/auth/domain/consent_type.dart';
 import 'package:teeq/features/auth/domain/profile_image_file.dart';
 import 'package:teeq/features/auth/domain/signup_draft.dart';
 import 'package:teeq/features/auth/domain/auth_credential_provider.dart';
 import 'package:teeq/features/auth/presentation/auth_flow_provider.dart';
+import 'package:teeq/features/my_page/domain/legal_document.dart';
 
 import '../../../../support/fake_auth_repository.dart';
 import '../../../../support/fake_auth_credential_provider.dart';
@@ -33,16 +36,24 @@ const _sessionDraft = SignupDraft(
   mode: SignupMode.firebaseSession,
   email: '',
   password: '',
-  isServiceTermsAgreed: true,
-  isPrivacyPolicyAgreed: true,
+  agreedConsentTypes: {
+    ConsentType.ageOverFourteen,
+    ConsentType.serviceTerms,
+    ConsentType.privacyPolicy,
+    ConsentType.externalAiTransfer,
+  },
 );
 
 const _emailDraft = SignupDraft(
   mode: SignupMode.emailSignup,
   email: 'user@example.com',
   password: 'Abcdef12',
-  isServiceTermsAgreed: true,
-  isPrivacyPolicyAgreed: true,
+  agreedConsentTypes: {
+    ConsentType.ageOverFourteen,
+    ConsentType.serviceTerms,
+    ConsentType.privacyPolicy,
+    ConsentType.externalAiTransfer,
+  },
 );
 
 const _member = Member(
@@ -52,11 +63,34 @@ const _member = Member(
   loginType: LoginType.apple,
 );
 
+const _documentVersions = {
+  LegalDocumentType.serviceTerms: 'terms-version',
+  LegalDocumentType.privacyPolicy: 'privacy-version',
+  LegalDocumentType.externalAiTransfer: 'ai-version',
+};
+
+const _allAgreements = [
+  ConsentAgreement(type: ConsentType.ageOverFourteen, documentVersion: null),
+  ConsentAgreement(
+    type: ConsentType.serviceTerms,
+    documentVersion: 'terms-version',
+  ),
+  ConsentAgreement(
+    type: ConsentType.privacyPolicy,
+    documentVersion: 'privacy-version',
+  ),
+  ConsentAgreement(
+    type: ConsentType.externalAiTransfer,
+    documentVersion: 'ai-version',
+  ),
+];
+
 class _Harness {
   _Harness({
     FakeAuthRepository? repository,
     FakeAuthCredentialProvider? credentialProvider,
     AuthTokens? storedTokens,
+    Future<String> Function(LegalDocumentType type)? readLegalDocumentVersion,
   }) : repository = repository ?? FakeAuthRepository(),
        credentialProvider = credentialProvider ?? FakeAuthCredentialProvider(),
        tokenStorage = FakeTokenStorage(storedTokens: storedTokens) {
@@ -76,6 +110,9 @@ class _Harness {
       isEmailAlreadyInUse: isEmailAlreadyInUseError,
       isInvalidCredentials: isInvalidCredentialsError,
       isDefinitiveSignupRejection: isDefinitiveSignupRejectionError,
+      readLegalDocumentVersion:
+          readLegalDocumentVersion ?? (type) async => _documentVersions[type]!,
+      updateMissingConsentTypes: (types) => missingConsentTypes = types,
     );
   }
 
@@ -85,6 +122,9 @@ class _Harness {
   final List<({Object error, bool blocking})> reported = [];
   late final ProviderContainer container;
   late final AuthFlow flow;
+
+  /// 흐름이 마지막으로 알린 누락 동의 항목. 아직 알리지 않았으면 null이다.
+  Set<ConsentType>? missingConsentTypes;
 
   AuthStatus get status => container.read(authStatusControllerProvider);
   Member? get currentMember => container.read(currentMemberControllerProvider);
@@ -272,8 +312,7 @@ void main() {
 
       expect(repository.signUpRequest?.credential, 'latest-token');
       expect(repository.signUpRequest?.nickname, '티큐');
-      expect(repository.signUpRequest?.serviceTermsAgreed, isTrue);
-      expect(repository.signUpRequest?.privacyPolicyAgreed, isTrue);
+      expect(repository.signUpRequest?.consents, _allAgreements);
       expect(repository.loginCount, 0);
       expect(harness.status, AuthStatus.signedIn);
       expect(harness.currentMember, _member);
@@ -1148,6 +1187,329 @@ void main() {
       );
 
       expect(harness.currentMember, _member);
+    });
+  });
+
+  group('missing consents', () {
+    const signInResult = SignInResult(tokens: _tokens, member: _member);
+    const missing = {
+      ConsentType.ageOverFourteen,
+      ConsentType.externalAiTransfer,
+    };
+    final failures = <String, Object>{
+      'network': DioException(
+        requestOptions: RequestOptions(path: '/api/members/me/consents'),
+        type: DioExceptionType.connectionError,
+      ),
+      '5xx': const ApiException(
+        errorCode: ErrorCode.internalServerError,
+        httpStatus: 500,
+      ),
+      'old server 404': const ApiException(
+        errorCode: ErrorCode.resourceNotFound,
+        httpStatus: 404,
+      ),
+    };
+
+    test('restore_reportsMissingConsentsBeforeSigningIn', () async {
+      final repository = FakeAuthRepository(
+        member: _member,
+        missingConsentTypes: missing,
+      );
+      final harness = _Harness(repository: repository, storedTokens: _tokens);
+      final gate = Completer<void>();
+      repository.fetchMissingConsentTypesGate = gate;
+
+      final restoring = harness.flow.restore();
+      await pumpEventQueue();
+      // 확인이 끝나기 전에는 로그인 상태로 바꾸지 않아 홈이 먼저 보이지 않는다.
+      expect(harness.status, AuthStatus.unknown);
+
+      gate.complete();
+      await restoring;
+      expect(harness.status, AuthStatus.signedIn);
+      expect(harness.missingConsentTypes, missing);
+    });
+
+    test(
+      'login_savesTokensThenReportsMissingConsentsBeforeSigningIn',
+      () async {
+        final repository = FakeAuthRepository(
+          signInResult: signInResult,
+          missingConsentTypes: missing,
+        );
+        final harness = _Harness(repository: repository);
+        final gate = Completer<void>();
+        repository.fetchMissingConsentTypesGate = gate;
+
+        final signingIn = harness.flow.signInWithGoogle();
+        await pumpEventQueue();
+        expect(harness.tokenStorage.storedTokens, _tokens);
+        expect(harness.status, AuthStatus.unknown);
+
+        gate.complete();
+        expect(await signingIn, SignInOutcome.signedIn);
+        expect(harness.status, AuthStatus.signedIn);
+        expect(harness.currentMember, _member);
+        expect(harness.missingConsentTypes, missing);
+      },
+    );
+
+    for (final failure in failures.entries) {
+      test('statusFailure_${failure.key}_signsInWithoutGate', () async {
+        final harness = _Harness(
+          repository: FakeAuthRepository(
+            member: _member,
+            fetchMissingConsentTypesError: failure.value,
+          ),
+          storedTokens: _tokens,
+        );
+
+        await harness.flow.restore();
+
+        expect(harness.status, AuthStatus.signedIn);
+        expect(harness.missingConsentTypes, isEmpty);
+        expect(harness.reported, isEmpty);
+      });
+    }
+
+    testWidgets('statusTimeout_signsInWithoutGate', (tester) async {
+      final repository = FakeAuthRepository(
+        member: _member,
+        missingConsentTypes: missing,
+      )..fetchMissingConsentTypesGate = Completer<void>();
+      final harness = _Harness(repository: repository, storedTokens: _tokens);
+
+      unawaited(harness.flow.restore());
+      await tester.pump(AuthFlow.consentStatusTimeout);
+      await tester.pump();
+
+      expect(harness.status, AuthStatus.signedIn);
+      expect(harness.missingConsentTypes, isEmpty);
+    });
+
+    test('sessionEndedDuringCheck_doesNotSignIn', () async {
+      final repository = FakeAuthRepository(member: _member);
+      final harness = _Harness(repository: repository, storedTokens: _tokens);
+      final gate = Completer<void>();
+      repository.fetchMissingConsentTypesGate = gate;
+
+      final restoring = harness.flow.restore();
+      await pumpEventQueue();
+      // 확인 요청의 토큰 갱신이 거절되면 인터셉터가 이렇게 세션을 끝낸다.
+      await harness.container.read(authSessionProvider).signOut();
+      gate.complete();
+      await restoring;
+
+      expect(harness.status, AuthStatus.signedOut);
+      expect(harness.currentMember, isNull);
+    });
+
+    test('signup_doesNotAskConsentsAgain', () async {
+      final repository = FakeAuthRepository(
+        signInResult: signInResult,
+        missingConsentTypes: missing,
+      );
+      final harness = _Harness(repository: repository);
+
+      await harness.flow.completeSignup(draft: _sessionDraft, nickname: '티큐');
+
+      expect(repository.fetchMissingConsentTypesCount, 0);
+      expect(harness.missingConsentTypes, isEmpty);
+      expect(harness.status, AuthStatus.signedIn);
+    });
+
+    test('signup_documentUnreadable_stopsBeforeCreatingAccount', () async {
+      final harness = _Harness(
+        readLegalDocumentVersion: (type) async =>
+            throw const FormatException('문서를 읽을 수 없음'),
+      );
+
+      await expectLater(
+        harness.flow.completeSignup(draft: _emailDraft, nickname: '티큐'),
+        throwsFormatException,
+      );
+      expect(harness.credentialProvider.calls, isEmpty);
+      expect(harness.repository.signUpCount, 0);
+    });
+
+    test('agreeToConsents_sendsOnlyRequestedTypesAndAppliesResponse', () async {
+      final repository = FakeAuthRepository(
+        member: _member,
+        missingConsentTypes: missing,
+      );
+      final harness = _Harness(repository: repository, storedTokens: _tokens);
+      await harness.flow.restore();
+
+      await harness.flow.agreeToConsents(missing);
+
+      expect(repository.agreedConsents, [
+        _allAgreements.first,
+        _allAgreements.last,
+      ]);
+      expect(harness.missingConsentTypes, isEmpty);
+    });
+
+    test('agreeToConsents_failure_keepsMissingConsents', () async {
+      final repository = FakeAuthRepository(
+        member: _member,
+        missingConsentTypes: missing,
+        agreeToConsentsError: failures['5xx'],
+      );
+      final harness = _Harness(repository: repository, storedTokens: _tokens);
+      await harness.flow.restore();
+
+      await expectLater(
+        harness.flow.agreeToConsents(missing),
+        throwsA(isA<ApiException>()),
+      );
+      expect(harness.missingConsentTypes, missing);
+    });
+  });
+
+  group('overlapping sign-ins', () {
+    const otherTokens = AuthTokens(
+      accessToken: 'other-access',
+      refreshToken: 'other-refresh',
+    );
+    const otherMember = Member(
+      memberId: 'member-2',
+      nickname: '소연',
+      hasAiCharacter: true,
+      loginType: LoginType.google,
+    );
+    const firstResult = SignInResult(tokens: _tokens, member: _member);
+    const otherResult = SignInResult(tokens: otherTokens, member: otherMember);
+    const otherMissing = {ConsentType.externalAiTransfer};
+
+    Future<void> signInAsOther(_Harness harness) async {
+      harness.repository
+        ..fetchMissingConsentTypesGate = null
+        ..loginGate = null
+        ..missingConsentTypes = otherMissing
+        ..signInResult = otherResult;
+      await harness.flow.signInWithGoogle();
+    }
+
+    void expectOtherSession(_Harness harness) {
+      expect(harness.status, AuthStatus.signedIn);
+      expect(harness.currentMember, otherMember);
+      expect(harness.tokenStorage.storedTokens, otherTokens);
+      expect(harness.missingConsentTypes, otherMissing);
+    }
+
+    // 확인 응답이 비어 있으면 뒤 회원의 동의 화면이 사라지는 상황이 된다.
+    test('lateConsentCheckOfEarlierLogin_changesNothing', () async {
+      final gate = Completer<void>();
+      final harness = _Harness(
+        repository: FakeAuthRepository(signInResult: firstResult)
+          ..fetchMissingConsentTypesGate = gate,
+      );
+      final first = harness.flow.signInWithEmail(
+        email: 'user@example.com',
+        password: 'Abcdef12',
+      );
+      await pumpEventQueue();
+
+      await signInAsOther(harness);
+      harness.repository.missingConsentTypes = const {};
+      gate.complete();
+      await first;
+
+      expectOtherSession(harness);
+    });
+
+    test('lateLoginResponseOfEarlierLogin_changesNothing', () async {
+      final gate = Completer<void>();
+      final harness = _Harness(
+        repository: FakeAuthRepository(signInResult: firstResult)
+          ..loginGate = gate,
+      );
+      final first = harness.flow.signInWithApple();
+      await pumpEventQueue();
+
+      await signInAsOther(harness);
+      harness.repository.missingConsentTypes = const {};
+      gate.complete();
+      await first;
+
+      expectOtherSession(harness);
+    });
+
+    test('lateRestore_doesNotReplaceNewerLogin', () async {
+      final gate = Completer<void>();
+      final harness = _Harness(
+        repository: FakeAuthRepository(member: _member)
+          ..fetchMissingConsentTypesGate = gate,
+        storedTokens: _tokens,
+      );
+      final restoring = harness.flow.restore();
+      await pumpEventQueue();
+
+      await signInAsOther(harness);
+      harness.repository.missingConsentTypes = const {};
+      gate.complete();
+      await restoring;
+
+      expectOtherSession(harness);
+    });
+
+    test('laterAttemptThatFails_doesNotCancelEarlierLogin', () async {
+      final gate = Completer<void>();
+      final harness = _Harness(
+        repository: FakeAuthRepository(
+          signInResult: firstResult,
+          missingConsentTypes: otherMissing,
+        )..fetchMissingConsentTypesGate = gate,
+      );
+      final first = harness.flow.signInWithApple();
+      await pumpEventQueue();
+
+      harness.repository.loginError = Exception('login failed');
+      await expectLater(harness.flow.signInWithGoogle(), throwsException);
+      gate.complete();
+      await first;
+
+      expect(harness.currentMember, _member);
+      expect(harness.missingConsentTypes, otherMissing);
+    });
+
+    test('logoutDuringConsentCheck_staysSignedOut', () async {
+      final gate = Completer<void>();
+      final harness = _Harness(
+        repository: FakeAuthRepository(
+          signInResult: firstResult,
+          missingConsentTypes: otherMissing,
+        )..fetchMissingConsentTypesGate = gate,
+      );
+      final first = harness.flow.signInWithApple();
+      await pumpEventQueue();
+
+      await harness.flow.logout();
+      gate.complete();
+      await first;
+
+      expect(harness.status, AuthStatus.signedOut);
+      expect(harness.currentMember, isNull);
+      expect(harness.tokenStorage.storedTokens, isNull);
+      expect(harness.missingConsentTypes, isNull);
+    });
+
+    test('tokenRefreshedDuringConsentCheck_stillSignsIn', () async {
+      final gate = Completer<void>();
+      final harness = _Harness(
+        repository: FakeAuthRepository(signInResult: firstResult)
+          ..fetchMissingConsentTypesGate = gate,
+      );
+      final first = harness.flow.signInWithApple();
+      await pumpEventQueue();
+
+      await harness.tokenStorage.save(otherTokens);
+      gate.complete();
+      await first;
+
+      expect(harness.currentMember, _member);
+      expect(harness.tokenStorage.storedTokens, otherTokens);
     });
   });
 }
