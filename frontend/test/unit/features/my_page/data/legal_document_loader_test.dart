@@ -26,12 +26,12 @@ void main() {
   test('service terms asset matches the design', () async {
     final document = await loader.load(LegalDocumentType.serviceTerms);
 
-    expect(document.version, 'v1.2');
-    expect(document.announcementDate, '2026.11.03');
-    expect(document.effectiveDate, '2026.11.03');
+    expect(document.version, 'v2.0');
+    expect(document.announcementDate, '2026.12.14');
+    expect(document.effectiveDate, '2026.12.21');
     expect(document.articles, hasLength(14));
     expect(document.articles.first.title, '제1조 목적과 운영자');
-    expect(document.articles.last.title, '제14조 알파 테스터 참여 조건');
+    expect(document.articles.last.title, '제14조 지정 테스터 참여 조건');
     expect(_paragraphCount(document), 49);
     final lastArticleBlocks = document.articles.last.blocks;
     expect(
@@ -44,21 +44,21 @@ void main() {
   test('privacy policy asset matches the design', () async {
     final document = await loader.load(LegalDocumentType.privacyPolicy);
 
-    expect(document.version, 'v1.2');
-    expect(document.announcementDate, '2026.11.03');
-    expect(document.effectiveDate, '2026.11.03');
+    expect(document.version, 'v2.1');
+    expect(document.announcementDate, '2026.12.28');
+    expect(document.effectiveDate, '2027.01.04');
     expect(document.articles, hasLength(13));
     expect(document.articles.first.title, '제1조 개인정보처리자 및 적용 범위');
     expect(document.articles.last.title, '제13조 문의·권리구제 및 변경');
     expect(_paragraphCount(document), 48);
-    // 제2조는 문단 2개 뒤 카드 12개, 제6조는 카드 6개 뒤 문단 순서를 지킨다.
+    // 제2조는 문단 2개 뒤 카드 13개, 제6조는 카드 6개 뒤 문단 순서를 지킨다.
     final article2 = document.articles[1];
-    expect(_tableCount(article2), 12);
+    expect(_tableCount(article2), 13);
     expect(article2.blocks.first, isA<LegalParagraph>());
     expect(article2.blocks[1], isA<LegalParagraph>());
     expect(article2.blocks[2], isA<LegalTable>());
-    expect(article2.blocks[13], isA<LegalTable>());
-    expect(article2.blocks[14], isA<LegalParagraph>());
+    expect(article2.blocks[14], isA<LegalTable>());
+    expect(article2.blocks[15], isA<LegalParagraph>());
     final article6 = document.articles[5];
     expect(_tableCount(article6), 6);
     expect(article6.blocks.first, isA<LegalTable>());
@@ -71,6 +71,7 @@ void main() {
       expect(table.rows.map((row) => row.label), ['위탁 업무', '처리 항목']);
     }
     expect((article6.blocks.first as LegalTable).title, 'Soniox');
+    expect((article6.blocks[2] as LegalTable).title, 'ElevenLabs');
   });
 
   test('propagates asset load failure', () {
