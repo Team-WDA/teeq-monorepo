@@ -39,7 +39,7 @@ public interface MemberConsentControllerDocs {
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "저장 성공(이미 기록된 경우 포함)"),
         @ApiResponse(responseCode = "400",
-            description = "`INVALID_REQUEST`: 목록이 비었거나, 항목이 비었거나, 문서가 있는 항목에 버전이 없거나 50자를 넘거나, `AGE_OVER_FOURTEEN`에 버전을 보냄(`errorMessage`에 사유). `MALFORMED_REQUEST_BODY`: 요청 본문이 올바른 JSON이 아니거나 정의되지 않은 동의 항목",
+            description = "`INVALID_REQUEST`: 목록이 비었거나 4개를 넘거나, 항목이 비었거나, 문서가 있는 항목에 버전이 없거나 50자를 넘거나, `AGE_OVER_FOURTEEN`에 버전을 보냄(`errorMessage`에 사유). `MALFORMED_REQUEST_BODY`: 요청 본문이 올바른 JSON이 아니거나 정의되지 않은 동의 항목",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
         @ApiResponse(responseCode = "401",
             description = "`UNAUTHENTICATED`: Authorization 헤더가 없거나 Access Token이 유효하지 않음. `EXPIRED_TOKEN`: Access Token이 만료됨",

@@ -46,7 +46,8 @@ class FakeAuthRepository implements AuthRepository {
   int agreeToConsentsCount = 0;
   List<ConsentAgreement>? agreedConsents;
 
-  final SignInResult? signInResult;
+  /// [login]과 [signUp]이 돌려줄 결과. 계정을 바꿔 로그인하는 테스트는 중간에 바꾼다.
+  SignInResult? signInResult;
   final Member? member;
 
   /// 지정하면 [fetchMe]가 이 오류를 던진다.
@@ -97,6 +98,10 @@ class FakeAuthRepository implements AuthRepository {
   int fetchMeCount = 0;
   int deleteAccountCount = 0;
   int logoutCount = 0;
+
+  /// 지정하면 [login]이 이 게이트가 완료될 때까지 응답을 미룬다.
+  Completer<void>? loginGate;
+
   int loginCount = 0;
   int signUpCount = 0;
   int nicknameAvailabilityCount = 0;
@@ -155,11 +160,13 @@ class FakeAuthRepository implements AuthRepository {
   Future<SignInResult> login({required String credential}) async {
     loginCount++;
     loginCredential = credential;
+    final result = signInResult;
+    await loginGate?.future;
     final error = loginError;
     if (error != null) {
       throw error;
     }
-    return signInResult!;
+    return result!;
   }
 
   @override

@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -142,6 +143,28 @@ class MemberConsentControllerTest {
         assertInvalidRequest("{\"consents\":[{\"consentType\":\"SERVICE_TERMS\",\"documentVersion\":\""
             + "1".repeat(51) + "\"}]}");
         assertInvalidRequest("{\"consents\":[{\"consentType\":\"AGE_OVER_FOURTEEN\",\"documentVersion\":\"2.0\"}]}");
+    }
+
+    // 항목이 늘었는데 상한을 올리지 않으면 첫 요청이 실패한다
+    @Test
+    void record_acceptsUpToNumberOfConsentTypes() throws Exception {
+        int consentTypeCount = ConsentType.values().length;
+        given(memberConsentService.record(any(), any()))
+            .willReturn(new MemberConsentStatusResponse(false, List.of()));
+
+        mockMvc.perform(post(PATH).header(HttpHeaders.AUTHORIZATION, bearer())
+                .contentType(MediaType.APPLICATION_JSON).content(bodyWithConsentCount(consentTypeCount)))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void record_moreThanNumberOfConsentTypes_returns400() throws Exception {
+        assertInvalidRequest(bodyWithConsentCount(ConsentType.values().length + 1));
+    }
+
+    private String bodyWithConsentCount(int count) {
+        return "{\"consents\":["
+            + String.join(",", Collections.nCopies(count, "{\"consentType\":\"AGE_OVER_FOURTEEN\"}")) + "]}";
     }
 
     @Test
