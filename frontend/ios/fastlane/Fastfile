@@ -48,7 +48,7 @@ platform :ios do
       whats_new = whats_new_by_locale(app_identifier, ENV["RELEASE_NOTES"])
       deliver(
         api_key: api_key,
-        ipa: ENV["IPA_PATH"],
+        # 바이너리는 위에서 이미 올렸다. ipa와 build_number는 함께 쓸 수 없어 빌드 번호로만 고른다.
         app_identifier: app_identifier,
         app_version: ENV["APP_VERSION"],
         build_number: ENV["BUILD_NUMBER"],
