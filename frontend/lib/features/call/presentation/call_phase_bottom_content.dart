@@ -49,6 +49,9 @@ class CallPhaseBottomContent extends StatelessWidget {
           onMutePressed: () => unawaited(controller.toggleMute()),
         ),
       ),
+      CallIntroGuide() ||
+      CallPreparing() ||
+      CallQuestioning() ||
       CallPermissionRequired() ||
       CallConnectionNotice() ||
       CallLimitReached() ||

@@ -39,6 +39,26 @@ const _homeJson = {
 }
 
 void main() {
+  test('parses hasPreviousCall true', () async {
+    final (:repository, :adapter) = _setUp();
+    adapter.on('/api/home', [
+      ScriptedReply.json(200, {..._homeJson, 'hasPreviousCall': true}),
+    ]);
+
+    final summary = await repository.fetchHome();
+
+    expect(summary.hasPreviousCall, isTrue);
+  });
+
+  test('defaults hasPreviousCall to false when the field is missing', () async {
+    final (:repository, :adapter) = _setUp();
+    adapter.on('/api/home', [ScriptedReply.json(200, _homeJson)]);
+
+    final summary = await repository.fetchHome();
+
+    expect(summary.hasPreviousCall, isFalse);
+  });
+
   test('fetchHome_mapsResponseFieldsAndIgnoresOthers', () async {
     final (:repository, :adapter) = _setUp();
     adapter.on('/api/home', [ScriptedReply.json(200, _homeJson)]);
