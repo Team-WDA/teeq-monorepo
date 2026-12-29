@@ -8,8 +8,31 @@ void main() {
   const withPrevious = CallQuestionnaire(hasPreviousCall: true);
   const withoutPrevious = CallQuestionnaire(hasPreviousCall: false);
 
-  test('selecting a reason moves to the mode question', () {
-    final next = withPrevious.selectReason(CallReason.lonely);
+  test('selecting keeps the step until advance so the choice can be shown', () {
+    final selected = withPrevious.selectReason(CallReason.lonely);
+
+    expect(selected.step, CallQuestionStep.reason);
+    expect(selected.currentAnswerWireName, 'LONELY');
+    expect(
+      identical(selected.selectReason(CallReason.worry), selected),
+      isTrue,
+    );
+    expect(selected.advance().step, CallQuestionStep.mode);
+  });
+
+  test('advance without an answer is ignored', () {
+    expect(identical(withPrevious.advance(), withPrevious), isTrue);
+  });
+
+  test('back clears the answer of the question it returns to', () {
+    final next = withPrevious.selectReason(CallReason.lonely).advance().back();
+
+    expect(next.step, CallQuestionStep.reason);
+    expect(next.answerAttributes, isEmpty);
+  });
+
+  test('selecting a reason and advancing moves to the mode question', () {
+    final next = withPrevious.selectReason(CallReason.lonely).advance();
 
     expect(next.step, CallQuestionStep.mode);
     expect(next.reason, CallReason.lonely);
@@ -18,7 +41,9 @@ void main() {
   test('chat with a previous call asks the continuity question', () {
     final next = withPrevious
         .selectReason(CallReason.bored)
-        .selectMode(CallMode.chat);
+        .advance()
+        .selectMode(CallMode.chat)
+        .advance();
 
     expect(next.step, CallQuestionStep.continuity);
   });
@@ -26,7 +51,9 @@ void main() {
   test('chat without a previous call completes after the mode', () {
     final next = withoutPrevious
         .selectReason(CallReason.bored)
-        .selectMode(CallMode.chat);
+        .advance()
+        .selectMode(CallMode.chat)
+        .advance();
 
     expect(next.step, CallQuestionStep.completed);
     expect(next.toSelection().continuity, isNull);
@@ -34,7 +61,11 @@ void main() {
 
   test('non-chat modes never ask the continuity question', () {
     for (final mode in [CallMode.counsel, CallMode.game, CallMode.scary]) {
-      final next = withPrevious.selectReason(CallReason.worry).selectMode(mode);
+      final next = withPrevious
+          .selectReason(CallReason.worry)
+          .advance()
+          .selectMode(mode)
+          .advance();
 
       expect(next.step, CallQuestionStep.completed);
     }
@@ -48,7 +79,7 @@ void main() {
       continuity: CallContinuity.startNew,
     );
 
-    final next = staleAnswer.selectMode(CallMode.game);
+    final next = staleAnswer.selectMode(CallMode.game).advance();
 
     expect(next.continuity, isNull);
     expect(
@@ -60,7 +91,9 @@ void main() {
   test('back from continuity returns to mode and keeps the reason', () {
     final atContinuity = withPrevious
         .selectReason(CallReason.goodNews)
-        .selectMode(CallMode.chat);
+        .advance()
+        .selectMode(CallMode.chat)
+        .advance();
 
     final next = atContinuity.back();
 
@@ -76,7 +109,7 @@ void main() {
   });
 
   test('a select call for a different step is ignored', () {
-    final atMode = withPrevious.selectReason(CallReason.bored);
+    final atMode = withPrevious.selectReason(CallReason.bored).advance();
 
     expect(identical(atMode.selectReason(CallReason.worry), atMode), isTrue);
     expect(
@@ -90,8 +123,8 @@ void main() {
   });
 
   test('progressNumber is 1, 2 and null for continuity', () {
-    final atMode = withPrevious.selectReason(CallReason.bored);
-    final atContinuity = atMode.selectMode(CallMode.chat);
+    final atMode = withPrevious.selectReason(CallReason.bored).advance();
+    final atContinuity = atMode.selectMode(CallMode.chat).advance();
 
     expect(withPrevious.progressNumber, 1);
     expect(atMode.progressNumber, 2);

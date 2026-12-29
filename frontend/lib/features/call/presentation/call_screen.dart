@@ -123,6 +123,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
     CallQuestionnaire? previous,
     CallQuestionnaire next,
   ) {
+    if (previous != null) {
+      _controller.questionnaireChanged(previous, next);
+    }
     if (next.step != CallQuestionStep.completed ||
         previous?.step == CallQuestionStep.completed) {
       return;

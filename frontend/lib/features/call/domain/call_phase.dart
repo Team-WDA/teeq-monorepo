@@ -20,7 +20,10 @@ final class CallIntroGuide extends CallPhase {
 
 /// 안내 창의 선택에 따라 통화를 미리 만드는 요청 중.
 final class CallPreparing extends CallPhase {
-  const CallPreparing();
+  const CallPreparing({required this.asksQuestions});
+
+  /// 만든 뒤 질문으로 가면 true, 바로 밀어서 받기 화면으로 가면 false.
+  final bool asksQuestions;
 }
 
 /// 통화 전 질문에 답하는 중.
