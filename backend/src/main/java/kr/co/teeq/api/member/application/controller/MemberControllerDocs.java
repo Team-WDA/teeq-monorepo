@@ -112,7 +112,7 @@ public interface MemberControllerDocs {
     ResponseEntity<Void> deleteProfileImage(@Parameter(hidden = true) AuthenticatedMember authenticatedMember);
 
     @Operation(summary = "회원 탈퇴",
-        description = "회원을 탈퇴시키고 통화 기록, 피드백, 온보딩 답변, AI 캐릭터, 프로필 사진, 리프레시 토큰을 함께 삭제한다.")
+        description = "회원을 탈퇴시키고 통화 기록, 피드백, 온보딩 답변, AI 캐릭터, 프로필 사진, 동의 기록, 리프레시 토큰을 함께 삭제한다.")
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "탈퇴 성공"),
         @ApiResponse(responseCode = "401",

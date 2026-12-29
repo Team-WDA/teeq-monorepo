@@ -1,5 +1,6 @@
 package kr.co.teeq.api.member.core.repository;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -7,10 +8,15 @@ import java.util.UUID;
 import kr.co.teeq.api.member.core.entity.Member;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 
 public interface MemberRepository extends JpaRepository<Member, UUID>, JpaSpecificationExecutor<Member> {
 
     Optional<Member> findByIdAndDeletedFalse(UUID id);
+
+    // 같은 회원의 동시 동의 저장을 직렬화하기 위해 행을 잠그고 조회한다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Member> findWithLockByIdAndDeletedFalse(UUID id);
 
     Optional<Member> findByFirebaseUidAndDeletedFalse(String firebaseUid);
 

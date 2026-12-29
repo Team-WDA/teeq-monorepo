@@ -1,10 +1,13 @@
 package kr.co.teeq.api.auth.application.service;
 
+import java.util.List;
 import java.util.Optional;
 import kr.co.teeq.api.auth.application.dto.response.AuthResponse;
 import kr.co.teeq.api.auth.core.port.VerifiedIdentity;
 import kr.co.teeq.api.common.core.exception.CustomException;
 import kr.co.teeq.api.common.core.exception.ErrorCode;
+import kr.co.teeq.api.member.application.dto.request.MemberConsentItemRequest;
+import kr.co.teeq.api.member.application.service.MemberConsentService;
 import kr.co.teeq.api.member.core.entity.Member;
 import kr.co.teeq.api.member.core.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +30,7 @@ public class AuthCommandService {
     private static final String FIREBASE_UID_INDEX_NAME = "uq_member_firebase_uid_active";
 
     private final MemberRepository memberRepository;
+    private final MemberConsentService memberConsentService;
     private final AuthTokenIssuer authTokenIssuer;
 
     @Transactional
@@ -42,9 +46,10 @@ public class AuthCommandService {
         return authTokenIssuer.issue(member);
     }
 
-    // 약관 동의는 요청 검증에서 true로 보장되므로 동의한 상태로 저장한다
+    // 약관 동의는 요청 검증에서 true로 보장되므로 동의한 상태로 저장한다.
+    // consents는 이전 버전 앱이 보내지 않으므로 null일 수 있고, 그때는 기록하지 않아 이후 앱이 다시 동의를 받는다
     @Transactional
-    public AuthResponse signUp(VerifiedIdentity identity, String nickname) {
+    public AuthResponse signUp(VerifiedIdentity identity, String nickname, List<MemberConsentItemRequest> consents) {
         if (findActiveMember(identity).isPresent()) {
             throw new CustomException(ErrorCode.STATE_CONFLICT);
         }
@@ -56,6 +61,9 @@ public class AuthCommandService {
             member = memberRepository.saveAndFlush(member);
         } catch (DataIntegrityViolationException exception) {
             throw toConflictException(exception);
+        }
+        if (consents != null) {
+            memberConsentService.record(member, consents);
         }
         return authTokenIssuer.issue(member);
     }
