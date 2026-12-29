@@ -87,6 +87,7 @@ abstract final class AppAssets {
       '$_icons/radio_circle_checked.svg';
 
   // 통화 화면 아이콘. 글리프와 원형 배경은 Figma 원본 SVG이며 색이 고정돼 있다.
+  static const String microphoneIcon = '$_icons/microphone.svg';
   static const String callAnswerIcon = '$_icons/call_answer_icon.svg';
   static const String callSlideHandleBackground =
       '$_icons/call_slide_handle_background.svg';

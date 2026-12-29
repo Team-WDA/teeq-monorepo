@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teeq/core/design/app_layout.dart';
 import 'package:teeq/core/design/app_theme.dart';
+import 'package:teeq/core/ui/progress/button_loading_indicator.dart';
+import 'package:teeq/features/call/presentation/widgets/call_intro_action_button.dart';
 import 'package:teeq/features/call/presentation/widgets/call_intro_guide_modal.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
@@ -23,7 +25,8 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         CallIntroGuideModal(
-          isPreparing: false,
+          checkQuestionsStatus: CallIntroActionButtonStatus.enabled,
+          callNowStatus: CallIntroActionButtonStatus.enabled,
           onCheckQuestions: () {},
           onCallNow: () {},
         ),
@@ -31,8 +34,8 @@ void main() {
     );
 
     expect(find.text('통화 전에 잠깐!'), findsOneWidget);
-    expect(find.textContaining('주변이 조용할수록 네 목소리가 더 또렷하게 전해져.'), findsOneWidget);
-    expect(find.textContaining('더 잘 맞춰서 얘기하려고 몇 가지만 물어볼게.'), findsOneWidget);
+    expect(find.textContaining('주변이 조용할수록 네 목소리가 더 또렷하게 전해져'), findsOneWidget);
+    expect(find.textContaining('더 잘 맞춰서 얘기하려고 몇 가지만 물어볼게'), findsOneWidget);
     expect(find.text('질문 확인할래'), findsOneWidget);
     expect(find.text('바로 통화할래'), findsOneWidget);
   });
@@ -43,7 +46,8 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         CallIntroGuideModal(
-          isPreparing: false,
+          checkQuestionsStatus: CallIntroActionButtonStatus.enabled,
+          callNowStatus: CallIntroActionButtonStatus.enabled,
           onCheckQuestions: () => checkQuestionsCount++,
           onCallNow: () => callNowCount++,
         ),
@@ -57,25 +61,30 @@ void main() {
     expect(callNowCount, 1);
   });
 
-  testWidgets('disables both buttons while preparing', (tester) async {
-    var tapCount = 0;
-    await tester.pumpWidget(
-      _wrap(
-        CallIntroGuideModal(
-          isPreparing: true,
-          onCheckQuestions: () => tapCount++,
-          onCallNow: () => tapCount++,
+  testWidgets(
+    'shows loading on the pressed button only and ignores both taps',
+    (tester) async {
+      var tapCount = 0;
+      await tester.pumpWidget(
+        _wrap(
+          CallIntroGuideModal(
+            checkQuestionsStatus: CallIntroActionButtonStatus.loading,
+            callNowStatus: CallIntroActionButtonStatus.dimmed,
+            onCheckQuestions: () => tapCount++,
+            onCallNow: () => tapCount++,
+          ),
         ),
-      ),
-    );
+      );
 
-    expect(find.text('질문 확인할래'), findsNothing);
-    expect(find.text('바로 통화할래'), findsNothing);
-    final buttons = find.byType(GestureDetector);
-    for (var index = 0; index < buttons.evaluate().length; index++) {
-      await tester.tap(buttons.at(index), warnIfMissed: false);
-    }
+      expect(find.text('질문 확인할래'), findsNothing);
+      expect(find.byType(ButtonLoadingIndicator), findsOneWidget);
+      expect(find.text('바로 통화할래'), findsOneWidget);
+      final buttons = find.byType(GestureDetector);
+      for (var index = 0; index < buttons.evaluate().length; index++) {
+        await tester.tap(buttons.at(index), warnIfMissed: false);
+      }
 
-    expect(tapCount, 0);
-  });
+      expect(tapCount, 0);
+    },
+  );
 }

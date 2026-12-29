@@ -206,4 +206,9 @@ abstract final class AppLayout {
   static const double callControlsHorizontalInset = 31;
   // 컨트롤 줄 아래쪽(버튼 80 + 간격 12 + 문구 16) 기준이다.
   static const double callControlsBottomOffset = 32;
+
+  // 통화 전 안내 창·질문.
+  static const double callChoiceButtonHeight = 56;
+  static const double callTipBoxHeight = 42;
+  static const double callTipIconSize = 16;
 }
