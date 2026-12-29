@@ -123,6 +123,9 @@ class _CallScreenState extends ConsumerState<CallScreen>
     CallQuestionnaire? previous,
     CallQuestionnaire next,
   ) {
+    if (previous != null) {
+      _controller.questionnaireChanged(previous, next);
+    }
     if (next.step != CallQuestionStep.completed ||
         previous?.step == CallQuestionStep.completed) {
       return;
@@ -196,7 +199,8 @@ class _CallScreenState extends ConsumerState<CallScreen>
 }
 
 /// 배경 → 상단 이름 → 하단 조작 → (받기 전이면) 어두운 층과 안내·질문 창 → 뒤로가기 → (카드 단계면) 어두운 층과 카드
-/// 순서로 쌓는다. 뒤로가기는 안내·질문 창 위에 있어야 창이 떠 있어도 누를 수 있다.
+/// 순서로 쌓는다. 뒤로가기는 안내 창 위에 있어야 창이 떠 있어도 누를 수 있다.
+/// 질문 창은 자체 뒤로가기가 있으므로, 질문 중에는 화면의 뒤로가기를 어두운 층 아래에 두어 누를 수 없게 한다.
 class _CallScreenLayers extends StatelessWidget {
   const _CallScreenLayers({
     required this.phase,
@@ -214,6 +218,21 @@ class _CallScreenLayers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isQuestioning = phase is CallQuestioning;
+    final backArrow = SafeArea(
+      child: Stack(
+        children: [
+          Positioned(
+            top: AppLayout.callBackButtonTopOffset,
+            left: AppLayout.callBackButtonLeftOffset,
+            child: ExcludeSemantics(
+              excluding: isQuestioning,
+              child: CallBackArrowButton(onPressed: onBackPressed),
+            ),
+          ),
+        ],
+      ),
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -243,18 +262,13 @@ class _CallScreenLayers extends StatelessWidget {
             ],
           ),
         ),
-        CallPreCallModalOverlay(phase: phase, controller: controller),
-        SafeArea(
-          child: Stack(
-            children: [
-              Positioned(
-                top: AppLayout.callBackButtonTopOffset,
-                left: AppLayout.callBackButtonLeftOffset,
-                child: CallBackArrowButton(onPressed: onBackPressed),
-              ),
-            ],
-          ),
+        if (isQuestioning) backArrow,
+        CallPreCallModalOverlay(
+          phase: phase,
+          controller: controller,
+          onBackPressed: onBackPressed,
         ),
+        if (!isQuestioning) backArrow,
         CallPhaseCardOverlay(
           phase: phase,
           characterName: summary.characterName,

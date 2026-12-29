@@ -7,6 +7,7 @@ import 'package:teeq/core/design/app_layout.dart';
 import 'package:teeq/features/call/domain/call_phase.dart';
 import 'package:teeq/features/call/presentation/call_questionnaire_controller.dart';
 import 'package:teeq/features/call/presentation/call_session_controller.dart';
+import 'package:teeq/features/call/presentation/widgets/call_intro_action_button.dart';
 import 'package:teeq/features/call/presentation/widgets/call_intro_guide_modal.dart';
 import 'package:teeq/features/call/presentation/widgets/call_question_modal.dart';
 
@@ -18,10 +19,14 @@ class CallPreCallModalOverlay extends ConsumerWidget {
     super.key,
     required this.phase,
     required this.controller,
+    required this.onBackPressed,
   });
 
   final CallPhase phase;
   final CallSessionController controller;
+
+  /// 질문 창 안의 뒤로가기.
+  final VoidCallback onBackPressed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -54,7 +59,8 @@ class CallPreCallModalOverlay extends ConsumerWidget {
     );
     return switch (phase) {
       CallIntroGuide() || CallPreparing() => CallIntroGuideModal(
-        isPreparing: phase is CallPreparing,
+        checkQuestionsStatus: _introButtonStatus(asksQuestions: true),
+        callNowStatus: _introButtonStatus(asksQuestions: false),
         onCheckQuestions: () {
           // 안내 창에서 다시 들어올 때마다 질문을 처음부터 시작한다.
           questionnaireController.reset();
@@ -68,8 +74,20 @@ class CallPreCallModalOverlay extends ConsumerWidget {
         onReasonSelected: questionnaireController.selectReason,
         onModeSelected: questionnaireController.selectMode,
         onContinuitySelected: questionnaireController.selectContinuity,
+        onBackPressed: onBackPressed,
       ),
       _ => null,
     };
   }
+
+  /// 통화를 만드는 중이면 누른 버튼은 로딩, 다른 버튼은 흐리게 보인다.
+  CallIntroActionButtonStatus _introButtonStatus({
+    required bool asksQuestions,
+  }) => switch (phase) {
+    CallPreparing(asksQuestions: final pressed) =>
+      pressed == asksQuestions
+          ? CallIntroActionButtonStatus.loading
+          : CallIntroActionButtonStatus.dimmed,
+    _ => CallIntroActionButtonStatus.enabled,
+  };
 }

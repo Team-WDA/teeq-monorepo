@@ -22,6 +22,7 @@ import 'package:teeq/features/call/domain/call_event_message.dart';
 import 'package:teeq/features/call/domain/call_keep_alive.dart';
 import 'package:teeq/features/call/domain/call_limit_kind.dart';
 import 'package:teeq/features/call/domain/call_phase.dart';
+import 'package:teeq/features/call/domain/call_questionnaire.dart';
 import 'package:teeq/features/call/domain/call_repository.dart';
 import 'package:teeq/features/call/domain/call_room_event.dart';
 import 'package:teeq/features/call/domain/call_room_gateway.dart';
@@ -31,6 +32,8 @@ import 'package:teeq/features/call/domain/call_start_info.dart';
 import 'package:teeq/features/call/domain/call_termination.dart';
 import 'package:teeq/features/call/domain/call_timing.dart';
 import 'package:teeq/features/call/presentation/call_answer_analytics.dart';
+import 'package:teeq/features/call/presentation/call_pre_call_analytics.dart';
+import 'package:teeq/features/call/presentation/call_room_connect_stopwatch.dart';
 import 'package:teeq/features/call/presentation/call_session_analytics.dart';
 import 'package:teeq/features/call/presentation/call_session_audio_feedback.dart';
 import 'package:teeq/features/call/presentation/call_session_timers.dart';
@@ -64,6 +67,8 @@ class CallSessionController extends _$CallSessionController {
   late CallSessionTimers _timers;
   late CallSessionAnalytics _analytics;
   late CallAnswerAnalytics _answerAnalytics;
+  late CallPreCallAnalytics _preCallAnalytics;
+  late CallRoomConnectStopwatch _roomConnectStopwatch;
   late DateTime Function() _clock;
   late CallTiming _timing;
 
@@ -83,6 +88,9 @@ class CallSessionController extends _$CallSessionController {
 
   /// 질문에서 고른 값. 없으면 선택 없이 시작한 통화로 본다.
   CallSelection? _selection;
+
+  /// 떠 있는 질문의 진행 상태. 질문 화면이 아니면 null.
+  CallQuestionnaire? _questionnaire;
 
   /// 방 속성과 분석 이벤트가 함께 쓰는 선택값.
   CallSelection get _effectiveSelection => _selection ?? CallSelection.none;
@@ -129,6 +137,11 @@ class CallSessionController extends _$CallSessionController {
       gateway: ref.watch(analyticsGatewayProvider),
       clock: _clock,
     );
+    _preCallAnalytics = CallPreCallAnalytics(
+      gateway: ref.watch(analyticsGatewayProvider),
+      clock: _clock,
+    );
+    _roomConnectStopwatch = CallRoomConnectStopwatch(clock: _clock);
     // 연결 직후 방출되는 이벤트를 놓치지 않도록 연결 전에 구독한다.
     final subscription = _gateway.events.listen(_handleRoomEvent);
     final audioFeedback = _audioFeedback = CallSessionAudioFeedback(
@@ -151,8 +164,11 @@ class CallSessionController extends _$CallSessionController {
       _stopKeepAlive();
       _disposeGateway();
       audioFeedback.dispose();
+      // 전송이 실패해도 위의 취소와 정리는 끝나 있도록 마지막에 보낸다.
+      _reportEndIfQuestioning();
     });
     listenSelf(audioFeedback.syncPhase);
+    _preCallAnalytics.introViewed();
     return const CallIntroGuide();
   }
 
@@ -168,19 +184,28 @@ class CallSessionController extends _$CallSessionController {
     if (state is! CallIntroGuide) {
       return;
     }
+    _preCallAnalytics.introPressed(choice.wireName);
+    await _prepareCall(choice);
+  }
+
+  /// [prepareCall]의 본체. 실패 카드의 재시도는 안내 창 버튼을 누른 것이 아니라 바로 이것을 부른다.
+  Future<void> _prepareCall(CallIntroChoice choice) async {
     _lastIntroChoice = choice;
     final createsCall = _preparedCall == null;
     _answerAnalytics.introPressed(choice.wireName, createsCall: createsCall);
     if (createsCall) {
       final attempt = _beginAttempt();
-      state = const CallPreparing();
+      state = CallPreparing(
+        asksQuestions: choice == CallIntroChoice.checkQuestions,
+      );
       if (await _createCall(attempt, const CallIntroGuide()) == null) {
         return;
       }
     }
+    _preCallAnalytics.reportPendingIntroAction(callSessionId: _callSessionId);
     switch (choice) {
       case CallIntroChoice.checkQuestions:
-        state = const CallQuestioning();
+        _enterQuestioning();
       case CallIntroChoice.callNow:
         _enterRinging();
     }
@@ -192,7 +217,55 @@ class CallSessionController extends _$CallSessionController {
       return;
     }
     _selection = selection;
+    _questionnaire = null;
     _enterRinging();
+  }
+
+  /// 첫 질문부터 시작한다. 이후 진행은 [questionnaireChanged]가 받는다.
+  void _enterQuestioning() {
+    const questionnaire = CallQuestionnaire(hasPreviousCall: false);
+    _questionnaire = questionnaire;
+    state = const CallQuestioning();
+    _preCallAnalytics.questionViewed(
+      questionnaire.step,
+      callSessionId: _callSessionId,
+    );
+  }
+
+  /// 질문의 진행 상태가 바뀌었다. 고르기·뒤로가기·다음 질문을 분석 이벤트로 보낸다.
+  void questionnaireChanged(
+    CallQuestionnaire previous,
+    CallQuestionnaire next,
+  ) {
+    if (state is! CallQuestioning) {
+      return;
+    }
+    final answer = next.currentAnswerWireName;
+    if (next.step == previous.step) {
+      if (answer != null && previous.currentAnswerWireName == null) {
+        _preCallAnalytics.questionSelected(
+          next.step,
+          answer,
+          callSessionId: _callSessionId,
+        );
+      }
+    } else if (next.step.index < previous.step.index) {
+      _preCallAnalytics.questionBack(
+        previous.step,
+        callSessionId: _callSessionId,
+      );
+    }
+    // 질문이 끝난 상태는 바로 [completeQuestions]로 이어지므로 마지막 질문을 유지한다.
+    if (next.step == CallQuestionStep.completed) {
+      return;
+    }
+    _questionnaire = next;
+    if (next.step != previous.step) {
+      _preCallAnalytics.questionViewed(
+        next.step,
+        callSessionId: _callSessionId,
+      );
+    }
   }
 
   /// 안내 창·질문을 마치고 밀어서 받기 화면을 띄운다.
@@ -209,8 +282,19 @@ class CallSessionController extends _$CallSessionController {
     if (state is! CallQuestioning) {
       return;
     }
+    _preCallAnalytics.questionBack(
+      CallQuestionStep.reason,
+      callSessionId: _callSessionId,
+    );
     _selection = null;
+    _questionnaire = null;
+    _lastIntroChoice = null;
+    _enterIntroGuide();
+  }
+
+  void _enterIntroGuide() {
     state = const CallIntroGuide();
+    _preCallAnalytics.introViewed();
   }
 
   /// 밀어서 통화하기 완료. 여러 번 불려도 한 번만 진행한다.
@@ -220,6 +304,7 @@ class CallSessionController extends _$CallSessionController {
     }
     _hasAnswered = true;
     _answerAnalytics.slid();
+    _roomConnectStopwatch.restart();
     state = const CallRequestingPermission();
     try {
       await _checkPermissionThenStart();
@@ -228,6 +313,7 @@ class CallSessionController extends _$CallSessionController {
         return;
       }
       ref.read(errorHandlerProvider).handle(error);
+      _roomConnectStopwatch.reset();
       state = const CallRinging();
     }
   }
@@ -235,28 +321,24 @@ class CallSessionController extends _$CallSessionController {
   /// 받기 전 단계(안내 창·질문·울리는 화면)의 이탈과 권한 카드의 "나중에 하기".
   /// 통화를 시작하지 않고 홈으로 끝내며, 미리 만든 통화가 있으면 취소한다.
   void rejectIncomingCall() {
-    final current = state;
-    if (current is CallIntroGuide ||
-        current is CallPreparing ||
-        current is CallQuestioning ||
-        current is CallRinging) {
-      _analytics.reportEnd(
-        phase: CallEndPhase.ringing,
-        cause: _analytics.hasStartFailed
-            ? CallEndCause.startFailed
-            : CallEndCause.userLeftRinging,
-        isMuted: false,
-      );
-    } else if (current is CallPermissionRequired) {
-      // 밀어서 받았지만 권한 때문에 시작하지 못한 통화다.
-      _reportAnswer();
-      _analytics.reportEnd(
-        phase: CallEndPhase.permission,
-        cause: CallEndCause.permissionDenied,
-        isMuted: false,
-      );
-    } else {
-      return;
+    switch (state) {
+      case CallIntroGuide():
+        _preCallAnalytics.introExited(callSessionId: _callSessionId);
+        _reportLeaving(CallEndPhase.intro, CallEndCause.userLeftIntro);
+      case CallPreparing():
+        // 누른 버튼을 먼저 보낸다. 생성 응답을 받지 못했으므로 ID는 비어 있다.
+        _preCallAnalytics.reportPendingIntroAction(callSessionId: null);
+        _reportLeaving(CallEndPhase.intro, CallEndCause.userLeftIntro);
+      case CallQuestioning():
+        _reportEndIfQuestioning();
+      case CallRinging():
+        _reportLeaving(CallEndPhase.ringing, CallEndCause.userLeftRinging);
+      case CallPermissionRequired():
+        // 밀어서 받았지만 권한 때문에 시작하지 못한 통화다.
+        _reportAnswer();
+        _reportEndWith(CallEndPhase.permission, CallEndCause.permissionDenied);
+      default:
+        return;
     }
     _cancelAbandonedCall();
     _finish(const CallDestinationHome());
@@ -413,6 +495,9 @@ class CallSessionController extends _$CallSessionController {
           return;
         }
         _isRetryingFailedConnection = true;
+        if (_hasAnswered) {
+          _roomConnectStopwatch.restart();
+        }
         // 새 시작이 시도를 초기화하기 전에 보내 이전 통화의 세션 ID를 싣는다.
         _analytics.reportNoticeAction(current.kind, CallNoticeAction.retry);
         try {
@@ -437,7 +522,7 @@ class CallSessionController extends _$CallSessionController {
             final introChoice = _lastIntroChoice;
             if (introChoice != null) {
               state = const CallIntroGuide();
-              await prepareCall(introChoice);
+              await _prepareCall(introChoice);
             }
           }
         } finally {
@@ -492,7 +577,8 @@ class CallSessionController extends _$CallSessionController {
     _lastIntroChoice = null;
     _hasAnswered = false;
     _answerAnalytics.reset();
-    state = const CallIntroGuide();
+    _roomConnectStopwatch.reset();
+    _enterIntroGuide();
   }
 
   Future<void> _checkPermissionThenStart() async {
@@ -506,6 +592,7 @@ class CallSessionController extends _$CallSessionController {
       case AppPermissionStatus.granted:
         await _startCall();
       case AppPermissionStatus.permanentlyDenied:
+        _roomConnectStopwatch.pause();
         state = const CallPermissionRequired(shouldOpenSettings: true);
       case AppPermissionStatus.denied:
         await _requestPermissionThenStart();
@@ -513,6 +600,8 @@ class CallSessionController extends _$CallSessionController {
   }
 
   Future<void> _requestPermissionThenStart() async {
+    // 권한 팝업과 이어지는 권한 카드가 떠 있는 시간은 방 연결 시간에 넣지 않는다.
+    _roomConnectStopwatch.pause();
     final result = await ref
         .read(appPermissionGatewayProvider)
         .request(AppPermission.microphone);
@@ -531,6 +620,7 @@ class CallSessionController extends _$CallSessionController {
   /// 통화 시작 API 호출은 [_createCall]이 맡는다. 미리 만든 통화가 있으면 그대로 접속하고,
   /// 없으면 새로 만든 뒤 방 연결 → 마이크 켜기·수화기 출력 → 워커 대기.
   Future<void> _startCall() async {
+    _roomConnectStopwatch.resume();
     final preparedCall = _preparedCall;
     final isExpired =
         preparedCall != null &&
@@ -608,12 +698,14 @@ class CallSessionController extends _$CallSessionController {
     try {
       startInfo = await repository.startCall();
     } on Object catch (error) {
+      _preCallAnalytics.reportPendingIntroAction(callSessionId: null);
       if (!_isStale(attempt)) {
         _showStartFailure(error, unknownErrorPhase);
       }
       return null;
     }
     if (_isStale(attempt)) {
+      _preCallAnalytics.reportPendingIntroAction(callSessionId: null);
       // 응답이 늦게 와 쓰이지 못한 세션이므로 항상 취소 대상이다.
       unawaited(_cancelCallQuietly(repository, startInfo.callSessionId));
       return null;
@@ -668,9 +760,11 @@ class CallSessionController extends _$CallSessionController {
   bool _isStale(int attempt) => !ref.mounted || attempt != _attempt;
 
   void _showStartFailure(Object error, CallPhase unknownErrorPhase) {
+    final isPreparing = state is CallPreparing;
+    final endPhase = isPreparing ? CallEndPhase.intro : CallEndPhase.starting;
     switch (mapCallStartError(error)) {
       case CallStartDailyLimitExceeded():
-        _reportEndWith(CallEndPhase.starting, CallEndCause.limitReached);
+        _reportEndWith(endPhase, CallEndCause.limitReached);
         _stopAttempt(
           const CallLimitReached(
             limitKind: CallLimitKind.perDay,
@@ -678,7 +772,7 @@ class CallSessionController extends _$CallSessionController {
           ),
         );
       case CallStartServiceLimitExceeded():
-        _reportEndWith(CallEndPhase.starting, CallEndCause.limitReached);
+        _reportEndWith(endPhase, CallEndCause.limitReached);
         _stopAttempt(
           const CallLimitReached(
             limitKind: CallLimitKind.wholeService,
@@ -686,12 +780,20 @@ class CallSessionController extends _$CallSessionController {
           ),
         );
       case CallStartConnectionFailed():
-        _reportEndWith(CallEndPhase.starting, CallEndCause.startFailed);
+        _reportEndWith(endPhase, CallEndCause.startFailed);
         _showNotice(CallConnectionNoticeKind.connectionFailed);
       case null:
-        _analytics.markStartFailed();
+        _analytics.markStartFailed(
+          phase: isPreparing ? CallEndPhase.intro : CallEndPhase.ringing,
+          parameters: _endParameters(),
+        );
+        _roomConnectStopwatch.reset();
         ref.read(errorHandlerProvider).handle(error);
-        state = unknownErrorPhase;
+        if (unknownErrorPhase is CallIntroGuide) {
+          _enterIntroGuide();
+        } else {
+          state = unknownErrorPhase;
+        }
     }
   }
 
@@ -760,6 +862,7 @@ class CallSessionController extends _$CallSessionController {
   void _handleRoomEvent(CallRoomEvent event) {
     switch (event) {
       case CallRoomConnected(:final isAgentPresent):
+        _roomConnectStopwatch.finish();
         _analytics.roomConnected(isAgentPresent: isAgentPresent);
       case CallRoomAgentPresent():
         _handleAgentPresent();
@@ -975,7 +1078,51 @@ class CallSessionController extends _$CallSessionController {
   }
 
   bool _reportEndWith(CallEndPhase phase, CallEndCause cause) =>
-      _analytics.reportEnd(phase: phase, cause: cause, isMuted: _isMuted);
+      _analytics.reportEnd(
+        phase: phase,
+        cause: cause,
+        isMuted: _isMuted,
+        parameters: _endParameters(),
+      );
+
+  /// 받기 전에 나갔다. 직전 시작이 안내 카드 없이 실패했으면 그 실패를 원인으로 보낸다.
+  void _reportLeaving(CallEndPhase phase, CallEndCause cause) {
+    if (_analytics.hasStartFailed) {
+      _analytics.reportStartFailure();
+    } else {
+      _reportEndWith(phase, cause);
+    }
+  }
+
+  /// 질문이 떠 있는 채로 통화 화면을 떠나면 `call_end`를 보낸다. 컨트롤러가 정리될 때도 부르므로
+  /// `state`를 읽지 않는다.
+  void _reportEndIfQuestioning() {
+    final questionnaire = _questionnaire;
+    if (questionnaire == null) {
+      return;
+    }
+    _reportEndWith(questionnaire.step.endPhase, CallEndCause.userLeftQuestion);
+    _questionnaire = null;
+  }
+
+  /// `call_end`에 싣는, 끝나는 순간까지 고른 값과 방 연결 시간.
+  Map<String, Object> _endParameters() {
+    final introChoice = _lastIntroChoice;
+    return {
+      if (introChoice != null) ...{
+        'intro_action': introChoice.wireName,
+        ...switch (introChoice) {
+          CallIntroChoice.callNow =>
+            CallSelection.none.toParticipantAttributes(),
+          CallIntroChoice.checkQuestions =>
+            _selection?.toParticipantAttributes() ??
+                _questionnaire?.answerAttributes ??
+                const <String, String>{},
+        },
+      },
+      'room_connect_ms': _roomConnectStopwatch.elapsedMilliseconds,
+    };
+  }
 
   /// 안내 카드를 닫을 때 아직 보내지 않은 `call_end`를 보낸다. 연결 실패 카드는 뜰 때 이미 보냈다.
   void _reportEndOnNoticeClose(CallConnectionNoticeKind kind) {

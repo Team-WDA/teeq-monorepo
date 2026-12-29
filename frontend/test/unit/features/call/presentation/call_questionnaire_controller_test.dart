@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:teeq/core/auth/current_member_controller.dart';
 import 'package:teeq/core/auth/login_type.dart';
 import 'package:teeq/core/auth/member.dart';
+import 'package:teeq/core/design/app_animation_durations.dart';
 import 'package:teeq/features/call/domain/call_mode.dart';
 import 'package:teeq/features/call/domain/call_questionnaire.dart';
 import 'package:teeq/features/call/domain/call_reason.dart';
@@ -49,6 +50,10 @@ Future<ProviderContainer> _newContainer(FakeHomeRepository repository) async {
   return container;
 }
 
+/// 고른 선택지를 보여 주는 시간이 지나 다음 질문으로 넘어갈 때까지 기다린다.
+Future<void> _waitForAdvance() =>
+    Future<void>.delayed(AppAnimationDurations.selectionFeedback * 1.5);
+
 void main() {
   test(
     'starts at the reason question with hasPreviousCall from the home summary',
@@ -70,6 +75,7 @@ void main() {
     container
         .read(callQuestionnaireControllerProvider.notifier)
         .selectReason(CallReason.lonely);
+    await _waitForAdvance();
 
     container.invalidate(homeSummaryProvider(_member.memberId));
     await container.read(homeSummaryProvider(_member.memberId).future);
@@ -93,6 +99,7 @@ void main() {
       expect(controller.goBack(), isFalse);
 
       controller.selectReason(CallReason.bored);
+      await _waitForAdvance();
 
       expect(controller.goBack(), isTrue);
       expect(
@@ -102,6 +109,46 @@ void main() {
     },
   );
 
+  test('a selection is shown first and only the first tap counts', () async {
+    final container = await _newContainer(
+      FakeHomeRepository(summary: _summary),
+    );
+    final controller = container.read(
+      callQuestionnaireControllerProvider.notifier,
+    );
+
+    controller
+      ..selectReason(CallReason.worry)
+      ..selectReason(CallReason.bored);
+
+    var state = container.read(callQuestionnaireControllerProvider);
+    expect(state.step, CallQuestionStep.reason);
+    expect(state.reason, CallReason.worry);
+
+    await _waitForAdvance();
+    state = container.read(callQuestionnaireControllerProvider);
+    expect(state.step, CallQuestionStep.mode);
+    expect(state.reason, CallReason.worry);
+  });
+
+  test('leaving while the selection is shown cancels the advance', () async {
+    final container = await _newContainer(
+      FakeHomeRepository(summary: _summary),
+    );
+    final controller = container.read(
+      callQuestionnaireControllerProvider.notifier,
+    );
+
+    controller.selectReason(CallReason.worry);
+    expect(controller.goBack(), isFalse);
+    await _waitForAdvance();
+
+    expect(
+      container.read(callQuestionnaireControllerProvider).step,
+      CallQuestionStep.reason,
+    );
+  });
+
   test('reset returns to the first question and clears answers', () async {
     final container = await _newContainer(
       FakeHomeRepository(summary: _summary),
@@ -109,9 +156,9 @@ void main() {
     final controller = container.read(
       callQuestionnaireControllerProvider.notifier,
     );
-    controller
-      ..selectReason(CallReason.worry)
-      ..selectMode(CallMode.game);
+    controller.selectReason(CallReason.worry);
+    await _waitForAdvance();
+    controller.selectMode(CallMode.game);
 
     controller.reset();
 

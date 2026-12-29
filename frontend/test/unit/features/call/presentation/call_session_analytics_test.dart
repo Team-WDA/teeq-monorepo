@@ -31,6 +31,7 @@ void main() {
     phase: CallEndPhase.inProgress,
     cause: CallEndCause.userHangup,
     isMuted: isMuted,
+    parameters: const {},
   );
 
   Map<String, Object> lastParameters() => gateway.loggedEvents.last.parameters;
@@ -57,6 +58,7 @@ void main() {
       phase: CallEndPhase.ringing,
       cause: CallEndCause.userLeftRinging,
       isMuted: false,
+      parameters: const {},
     );
 
     expect(lastParameters(), {
@@ -135,6 +137,7 @@ void main() {
       phase: CallEndPhase.connecting,
       cause: CallEndCause.userLeftWaiting,
       isMuted: false,
+      parameters: const {},
     );
 
     expect(lastParameters()['agent_joined'], 0);
@@ -176,28 +179,39 @@ void main() {
 
   test('markStartFailed는 hasStartFailed를 켜고 startAttempt가 끈다', () {
     expect(analytics.hasStartFailed, isFalse);
-    analytics.markStartFailed();
+    analytics.markStartFailed(
+      phase: CallEndPhase.intro,
+      parameters: const {'intro_action': 'skip'},
+    );
     expect(analytics.hasStartFailed, isTrue);
     analytics.startAttempt();
     expect(analytics.hasStartFailed, isFalse);
   });
 
-  test('시작 실패를 남긴 채 새 시도를 시작하면 ringing start_failed를 먼저 보낸다', () {
-    analytics.markStartFailed();
+  test('시작 실패를 남긴 채 새 시도를 시작하면 실패한 단계의 start_failed를 먼저 보낸다', () {
+    analytics.markStartFailed(
+      phase: CallEndPhase.intro,
+      parameters: const {'intro_action': 'skip'},
+    );
     analytics.startAttempt();
 
     expect(gateway.loggedEvents.single.name, 'call_end');
-    expect(lastParameters()['end_phase'], 'ringing');
+    expect(lastParameters()['end_phase'], 'intro');
+    expect(lastParameters()['intro_action'], 'skip');
     expect(lastParameters()['end_cause'], 'start_failed');
     expect(lastParameters()['muted'], 0);
   });
 
   test('나갈 때 이미 보낸 시작 실패는 새 시도에서 다시 보내지 않는다', () {
-    analytics.markStartFailed();
+    analytics.markStartFailed(
+      phase: CallEndPhase.intro,
+      parameters: const {'intro_action': 'skip'},
+    );
     analytics.reportEnd(
       phase: CallEndPhase.ringing,
       cause: CallEndCause.startFailed,
       isMuted: false,
+      parameters: const {},
     );
     analytics.startAttempt();
 

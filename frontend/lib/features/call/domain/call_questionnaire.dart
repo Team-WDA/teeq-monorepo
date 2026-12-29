@@ -32,43 +32,79 @@ final class CallQuestionnaire {
 
   bool get isAtFirstStep => step == CallQuestionStep.reason;
 
-  /// 현재 단계가 이유일 때만 반영한다(연타 방어).
-  CallQuestionnaire selectReason(CallReason selectedReason) {
-    if (step != CallQuestionStep.reason) {
-      return this;
-    }
-    return _next(step: CallQuestionStep.mode, reason: selectedReason);
-  }
+  /// 지금 질문에서 고른 값의 코드. 아직 고르지 않았으면 null.
+  String? get currentAnswerWireName => switch (step) {
+    CallQuestionStep.reason => reason?.wireName,
+    CallQuestionStep.mode => mode?.wireName,
+    CallQuestionStep.continuity => continuity?.wireName,
+    CallQuestionStep.completed => null,
+  };
 
-  /// 현재 단계가 방식일 때만 반영한다. 이전에 고른 이어가기 값은 항상 비운다.
-  CallQuestionnaire selectMode(CallMode selectedMode) {
-    assert(selectedMode != CallMode.none, '질문에서는 NONE을 고를 수 없다.');
-    if (step != CallQuestionStep.mode) {
+  /// 지금까지 고른 값. 고르지 않은 값은 키를 넣지 않는다.
+  Map<String, String> get answerAttributes =>
+      callAnswerAttributes(mode: mode, reason: reason, continuity: continuity);
+
+  /// 현재 단계가 이유이고 아직 고르지 않았을 때만 반영한다(연타 방어).
+  /// 고른 값을 화면에 보여 줄 수 있게 단계는 [advance]에서 넘긴다.
+  CallQuestionnaire selectReason(CallReason selectedReason) {
+    if (!_canAnswer(CallQuestionStep.reason)) {
       return this;
     }
-    final asksContinuity = selectedMode == CallMode.chat && hasPreviousCall;
     return CallQuestionnaire(
       hasPreviousCall: hasPreviousCall,
-      step: asksContinuity
-          ? CallQuestionStep.continuity
-          : CallQuestionStep.completed,
+      reason: selectedReason,
+    );
+  }
+
+  /// 현재 단계가 방식이고 아직 고르지 않았을 때만 반영한다. 이전에 고른 이어가기 값은 항상 비운다.
+  CallQuestionnaire selectMode(CallMode selectedMode) {
+    assert(selectedMode != CallMode.none, '질문에서는 NONE을 고를 수 없다.');
+    if (!_canAnswer(CallQuestionStep.mode)) {
+      return this;
+    }
+    return CallQuestionnaire(
+      hasPreviousCall: hasPreviousCall,
+      step: step,
       reason: reason,
       mode: selectedMode,
     );
   }
 
-  /// 현재 단계가 이어가기일 때만 반영한다.
+  /// 현재 단계가 이어가기이고 아직 고르지 않았을 때만 반영한다.
   CallQuestionnaire selectContinuity(CallContinuity selectedContinuity) {
-    if (step != CallQuestionStep.continuity) {
+    if (!_canAnswer(CallQuestionStep.continuity)) {
       return this;
     }
-    return _next(
-      step: CallQuestionStep.completed,
+    return CallQuestionnaire(
+      hasPreviousCall: hasPreviousCall,
+      step: step,
+      reason: reason,
+      mode: mode,
       continuity: selectedContinuity,
     );
   }
 
-  /// 한 단계 물러난다. 첫 질문이면 그대로다. 물러난 단계의 답은 비운다.
+  /// 지금 질문에 답했으면 다음 단계로 넘어간다. 답하지 않았으면 그대로다.
+  CallQuestionnaire advance() {
+    if (currentAnswerWireName == null) {
+      return this;
+    }
+    final asksContinuity = mode == CallMode.chat && hasPreviousCall;
+    return CallQuestionnaire(
+      hasPreviousCall: hasPreviousCall,
+      step: switch (step) {
+        CallQuestionStep.reason => CallQuestionStep.mode,
+        CallQuestionStep.mode when asksContinuity =>
+          CallQuestionStep.continuity,
+        _ => CallQuestionStep.completed,
+      },
+      reason: reason,
+      mode: mode,
+      continuity: continuity,
+    );
+  }
+
+  /// 한 단계 물러난다. 첫 질문이면 그대로다. 돌아간 질문은 다시 고르도록 답을 비운다.
   CallQuestionnaire back() => switch (step) {
     CallQuestionStep.continuity => CallQuestionnaire(
       hasPreviousCall: hasPreviousCall,
@@ -77,7 +113,6 @@ final class CallQuestionnaire {
     ),
     CallQuestionStep.mode => CallQuestionnaire(
       hasPreviousCall: hasPreviousCall,
-      reason: reason,
     ),
     _ => this,
   };
@@ -88,15 +123,6 @@ final class CallQuestionnaire {
     return CallSelection(mode: mode!, reason: reason, continuity: continuity);
   }
 
-  CallQuestionnaire _next({
-    required CallQuestionStep step,
-    CallReason? reason,
-    CallContinuity? continuity,
-  }) => CallQuestionnaire(
-    hasPreviousCall: hasPreviousCall,
-    step: step,
-    reason: reason ?? this.reason,
-    mode: mode,
-    continuity: continuity ?? this.continuity,
-  );
+  bool _canAnswer(CallQuestionStep questionStep) =>
+      step == questionStep && currentAnswerWireName == null;
 }

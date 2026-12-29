@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:teeq/core/auth/current_member_controller.dart';
 import 'package:teeq/core/auth/login_type.dart';
 import 'package:teeq/core/auth/member.dart';
+import 'package:teeq/core/design/app_animation_durations.dart';
+import 'package:teeq/core/ui/button/app_back_button.dart';
 import 'package:teeq/core/design/app_layout.dart';
 import 'package:teeq/core/design/app_theme.dart';
 import 'package:teeq/core/error/app_exception.dart';
@@ -151,6 +153,8 @@ class _CallScreenHarness {
   Future<void> tapText(String text) async {
     await tester.tap(find.text(text));
     await tester.pump();
+    // 고른 선택지를 잠깐 보여 준 뒤 다음으로 넘어간다.
+    await tester.pump(AppAnimationDurations.selectionFeedback);
     await tester.pumpAndSettle();
   }
 
@@ -313,7 +317,12 @@ void main() {
         expect(find.text('왜 전화했어?'), findsOneWidget);
         expect(repository.startCallCount, 1);
 
-        await tester.tap(find.byType(CallBackArrowButton));
+        // 질문 중에는 화면의 화살표가 어두운 층 아래라 눌리지 않는다.
+        await tester.tap(find.byType(CallBackArrowButton), warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(find.text('왜 전화했어?'), findsOneWidget);
+
+        await tester.tap(find.byType(AppBackButton));
         await tester.pumpAndSettle();
         expect(find.text('통화 전에 잠깐!'), findsOneWidget);
 

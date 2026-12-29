@@ -22,7 +22,7 @@ final class CallSessionAnalytics {
   final DateTime Function() clock;
 
   String _callSessionId = '';
-  bool _hasStartFailed = false;
+  ({CallEndPhase phase, Map<String, Object> parameters})? _startFailure;
   bool _hasReportedEnd = false;
   bool _hasAgentJoined = false;
 
@@ -33,20 +33,14 @@ final class CallSessionAnalytics {
   CallAudioRoute? _audioRoute;
 
   /// 안내 카드 없이 시작에 실패했는지 여부.
-  bool get hasStartFailed => _hasStartFailed;
+  bool get hasStartFailed => _startFailure != null;
 
   /// 새 통화 시도를 시작하며 모든 값을 초기화한다.
   /// 안내 카드 없이 실패한 시작을 아직 보내지 않았으면 먼저 보낸다.
   void startAttempt() {
-    if (_hasStartFailed) {
-      reportEnd(
-        phase: CallEndPhase.ringing,
-        cause: CallEndCause.startFailed,
-        isMuted: false,
-      );
-    }
+    reportStartFailure();
     _callSessionId = '';
-    _hasStartFailed = false;
+    _startFailure = null;
     _hasReportedEnd = false;
     _hasAgentJoined = false;
     _isAgentInRoom = false;
@@ -59,8 +53,26 @@ final class CallSessionAnalytics {
     _callSessionId = callSessionId;
   }
 
-  void markStartFailed() {
-    _hasStartFailed = true;
+  /// 안내 카드 없이 시작에 실패했다. 보내기 전에 값이 바뀔 수 있어 실패한 순간의 값을 잡아 둔다.
+  void markStartFailed({
+    required CallEndPhase phase,
+    required Map<String, Object> parameters,
+  }) {
+    _startFailure = (phase: phase, parameters: parameters);
+  }
+
+  /// 안내 카드 없이 실패한 시작이 있으면 그 `call_end`를 보낸다.
+  void reportStartFailure() {
+    final failure = _startFailure;
+    if (failure == null) {
+      return;
+    }
+    reportEnd(
+      phase: failure.phase,
+      cause: CallEndCause.startFailed,
+      isMuted: false,
+      parameters: failure.parameters,
+    );
   }
 
   /// 방에 접속했다. 이 방에서 워커를 아직 감지하지 못했으면 대기 측정을 시작한다.
@@ -99,10 +111,12 @@ final class CallSessionAnalytics {
   }
 
   /// 통화 종료 이벤트를 보낸다. 시도당 첫 호출만 보내고 보냈으면 true.
+  /// [parameters]는 시도와 관계없이 유지되는 값(고른 답, 방 연결 시간)이다.
   bool reportEnd({
     required CallEndPhase phase,
     required CallEndCause cause,
     required bool isMuted,
+    required Map<String, Object> parameters,
   }) {
     if (_hasReportedEnd) {
       return false;
@@ -119,6 +133,7 @@ final class CallSessionAnalytics {
       'muted': isMuted ? 1 : 0,
       if (route != null) 'audio_output': route.outputValue,
       if (route != null) 'audio_input': route.inputValue,
+      ...parameters,
     });
     return true;
   }

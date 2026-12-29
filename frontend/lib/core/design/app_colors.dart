@@ -26,4 +26,7 @@ abstract final class AppColors {
   static const Color textOnDarkSubtle = Color(0x80FFFFFF);
   static const Color callBackgroundScrim = Color(0xD92C2C2C);
   static const Color callSlideTrack = Color(0x73D9D9D9);
+
+  /// 기본 글자색의 60%. 통화 전 안내 창의 설명 글자.
+  static const Color textPrimarySubtle = Color(0x991A1A1A);
 }
