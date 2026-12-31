@@ -1,14 +1,48 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-29T12:37:42Z",
-    "currentVersion": "0.56.0",
+    "lastUpdated": "2026-12-31T10:50:31Z",
+    "currentVersion": "0.57.0",
     "projectTypes": [
       "spring",
       "flutter"
     ],
-    "totalReleases": 75
+    "totalReleases": 76
   },
   "releases": [
+    {
+      "version": "0.57.0",
+      "project_types": [
+        "spring",
+        "flutter"
+      ],
+      "date": "2026-12-31",
+      "pr_number": null,
+      "raw_summary": "## [0.57.0]\n\n### ✨ 기능\n- 관리자 화면에 블로그 글 관리와 본문 에디터 추가\n- 블로그 글 API와 동영상 업로드 추가\n- 앱 소개 사이트를 Next.js와 SCSS Modules로 추가\n\n### 📝 문서\n- 소개 사이트와 블로그 관리 안내 추가\n\n### 🔧 변경사항\n- 소개 사이트 배포 포트를 3003으로 변경\n- App Store 심사 제출에서 build_number와 충돌하는 ipa 옵션 제거",
+      "parsed_changes": {
+        "기능": {
+          "title": "✨ 기능",
+          "items": [
+            "관리자 화면에 블로그 글 관리와 본문 에디터 추가",
+            "블로그 글 API와 동영상 업로드 추가",
+            "앱 소개 사이트를 Next.js와 SCSS Modules로 추가"
+          ]
+        },
+        "문서": {
+          "title": "📝 문서",
+          "items": [
+            "소개 사이트와 블로그 관리 안내 추가"
+          ]
+        },
+        "변경사항": {
+          "title": "🔧 변경사항",
+          "items": [
+            "소개 사이트 배포 포트를 3003으로 변경",
+            "App Store 심사 제출에서 build_number와 충돌하는 ipa 옵션 제거"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.56.0",
       "project_types": [
