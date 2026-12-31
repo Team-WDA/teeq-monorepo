@@ -53,6 +53,11 @@
     content: "\00a0";
   }
 
+  // 에디터가 이미지·동영상 뒤에 붙이는 마지막 빈 문단은 보이지 않게 한다
+  > p:empty:last-child {
+    display: none;
+  }
+
   blockquote {
     margin-inline: 0;
     padding: 4px 0 4px 20px;
@@ -105,6 +110,10 @@
     font-size: 15px;
     line-height: 1.5;
     color: var(--sub);
+
+    &:empty {
+      display: none;
+    }
   }
 
   img,

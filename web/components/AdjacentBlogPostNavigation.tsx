@@ -8,6 +8,8 @@ type Props = {
 };
 
 export default function AdjacentBlogPostNavigation({ olderBlogPost, newerBlogPost }: Props) {
+  if (!olderBlogPost && !newerBlogPost) return null;
+
   return (
     <nav className={styles.navigation} aria-label="다른 글">
       {olderBlogPost ? (
