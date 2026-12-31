@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.time.Duration;
 import kr.co.teeq.api.common.core.exception.CustomException;
 import kr.co.teeq.api.common.core.exception.ErrorCode;
 import kr.co.teeq.api.media.core.constant.MediaCategory;
@@ -121,6 +122,20 @@ class S3MediaStorageTest {
     @Test
     void PROFILE_IMAGE의_domainName은_member다() {
         assertThat(MediaCategory.PROFILE_IMAGE.domainName()).isEqualTo("member");
+    }
+
+    @Test
+    void store는_동영상_content_type을_쓰고_큰_파일만_타임아웃을_늘린다() {
+        storage.store(MediaCategory.BLOG_VIDEO, "abc.mp4", new byte[5 * 1024 * 1024 + 1]);
+        storage.store(MediaCategory.BLOG_VIDEO, "small.webm", new byte[] {1});
+
+        ArgumentCaptor<PutObjectRequest> requestCaptor = ArgumentCaptor.forClass(PutObjectRequest.class);
+        verify(s3Client, times(2)).putObject(requestCaptor.capture(), any(RequestBody.class));
+        PutObjectRequest large = requestCaptor.getAllValues().getFirst();
+        assertThat(large.key()).isEqualTo("prod/blog/blog-videos/abc.mp4");
+        assertThat(large.contentType()).isEqualTo("video/mp4");
+        assertThat(large.overrideConfiguration().orElseThrow().apiCallTimeout()).contains(Duration.ofSeconds(60));
+        assertThat(requestCaptor.getAllValues().getLast().overrideConfiguration()).isEmpty();
     }
 
 }

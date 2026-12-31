@@ -7,6 +7,7 @@ import java.util.UUID;
 import kr.co.teeq.api.common.core.exception.CustomException;
 import kr.co.teeq.api.media.core.constant.ImageFormat;
 import kr.co.teeq.api.media.core.constant.MediaCategory;
+import kr.co.teeq.api.media.core.constant.VideoFormat;
 import kr.co.teeq.api.media.core.model.StoredMedia;
 import kr.co.teeq.api.media.core.port.MediaStoragePort;
 import kr.co.teeq.api.setting.application.service.SettingConfigService;
@@ -27,6 +28,13 @@ public class MediaService {
 
     public StoredMedia storeImage(MediaCategory category, MultipartFile file) {
         return storeValidated(category, validate(category, file));
+    }
+
+    public StoredMedia storeVideo(MediaCategory category, MultipartFile file) {
+        byte[] content = readWithinLimit(category, file);
+        VideoFormat format = VideoFormat.detect(content)
+            .orElseThrow(() -> new CustomException(category.invalidErrorCode()));
+        return store(category, content, format.contentType(), format.extension());
     }
 
     /**
@@ -64,20 +72,29 @@ public class MediaService {
     }
 
     private ValidatedImage validate(MediaCategory category, MultipartFile file) {
-        // 전역 multipart 한도가 커서, 내용을 읽기 전에 크기부터 확인한다
-        if (file.getSize() > category.maximumSizeBytes()) {
-            throw new CustomException(category.tooLargeErrorCode());
-        }
-        byte[] content = readContent(category, file);
+        byte[] content = readWithinLimit(category, file);
         ImageFormat format = ImageFormat.detect(content)
             .orElseThrow(() -> new CustomException(category.invalidErrorCode()));
         return new ValidatedImage(content, format);
     }
 
     private StoredMedia storeValidated(MediaCategory category, ValidatedImage validatedImage) {
-        String key = UUID.randomUUID() + "." + validatedImage.format().extension();
-        mediaStoragePort.store(category, key, validatedImage.content());
-        return new StoredMedia(key, validatedImage.format().contentType(), validatedImage.content().length);
+        return store(category, validatedImage.content(), validatedImage.format().contentType(),
+            validatedImage.format().extension());
+    }
+
+    private StoredMedia store(MediaCategory category, byte[] content, String contentType, String extension) {
+        String key = UUID.randomUUID() + "." + extension;
+        mediaStoragePort.store(category, key, content);
+        return new StoredMedia(key, contentType, content.length);
+    }
+
+    // 전역 multipart 한도가 커서, 내용을 읽기 전에 크기부터 확인한다
+    private byte[] readWithinLimit(MediaCategory category, MultipartFile file) {
+        if (file.getSize() > category.maximumSizeBytes()) {
+            throw new CustomException(category.tooLargeErrorCode());
+        }
+        return readContent(category, file);
     }
 
     private byte[] readContent(MediaCategory category, MultipartFile file) {

@@ -10,6 +10,8 @@ public final class SecurityPaths {
         "/api/auth/signup",
         "/api/members/nickname-availability",
         "/api/app-versions/check",
+        "/api/blog-posts",
+        "/api/blog-posts/*",
         "/actuator/health",
         "/docs/swagger",
         "/docs/swagger-ui/**",
