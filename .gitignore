@@ -109,3 +109,9 @@ issue
 .issue
 superpowers
 .superpowers
+
+### Web (Next.js) / 에디터 번들 ###
+node_modules/
+web/.next/
+web/next-env.d.ts
+*.tsbuildinfo

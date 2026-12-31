@@ -1,0 +1,145 @@
+// Figma 1920 프레임 좌표를 비율로 옮긴다. --u = 프레임 1px
+@mixin frame-position($x, $y, $width) {
+  --x: #{$x} !important;
+  --y: #{$y} !important;
+  --w: #{$width} !important;
+}
+
+.hero {
+  --u: calc(min(100vw, 1920px) / 1920);
+  position: relative;
+  text-align: center;
+  padding-top: calc(150 * var(--u));
+
+  h1 {
+    font-size: clamp(38px, calc(64 * var(--u)), 64px);
+    line-height: 1.25;
+
+    br {
+      display: none;
+    }
+  }
+
+  .lead {
+    margin-top: 14px;
+    font-size: clamp(17px, calc(24 * var(--u)), 24px);
+    color: var(--sub);
+  }
+
+  @media (max-width: 820px) {
+    --u: calc(100vw / 880);
+    padding-top: 44px;
+
+    h1 br {
+      display: inline;
+    }
+  }
+}
+
+.stage {
+  position: relative;
+  height: calc(1350 * var(--u));
+  margin-top: calc(-30 * var(--u));
+  overflow: clip;
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: calc(1356 * var(--u));
+    background: var(--hill);
+  }
+
+  @media (max-width: 820px) {
+    height: calc(1010 * var(--u));
+    margin-top: 8px;
+
+    &::after {
+      top: calc(849 * var(--u));
+    }
+  }
+}
+
+.frame {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  left: 50%;
+  width: calc(1920 * var(--u));
+  margin-left: calc(-960 * var(--u));
+
+  img {
+    position: absolute;
+    left: calc(var(--x) * var(--u));
+    top: calc(var(--y) * var(--u));
+    width: calc(var(--w) * var(--u));
+  }
+
+  @media (max-width: 820px) {
+    width: 100vw;
+    margin-left: -50vw;
+  }
+}
+
+.hills {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  top: calc(1081 * var(--u));
+  height: calc(276 * var(--u));
+
+  @media (max-width: 820px) {
+    top: calc(690 * var(--u));
+    height: calc(160 * var(--u));
+  }
+}
+
+.orb {
+  opacity: 0.9;
+}
+
+.character {
+  animation: float 3s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+
+@keyframes float {
+  from {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(calc(var(--u) * -36));
+  }
+}
+
+@media (max-width: 820px) {
+  .phones {
+    @include frame-position(-10, 0, 900);
+  }
+
+  .orb {
+    @include frame-position(0, -20, 880);
+  }
+
+  .round {
+    @include frame-position(0, 610, 230);
+  }
+
+  .cloud {
+    @include frame-position(120, 740, 220);
+  }
+
+  .spiky {
+    @include frame-position(290, 690, 190);
+  }
+
+  .triangle {
+    @include frame-position(640, 610, 230);
+  }
+
+  .bunny {
+    @include frame-position(480, 745, 215);
+  }
+}

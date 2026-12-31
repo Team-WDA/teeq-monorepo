@@ -1,0 +1,120 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgb(255 255 255 / 0.7);
+  backdrop-filter: blur(25px);
+
+  .navigation {
+    height: 74px;
+    display: flex;
+    align-items: center;
+    gap: 40px;
+
+    @media (max-width: 820px) {
+      height: 64px;
+      gap: 8px;
+    }
+  }
+
+  .downloadLink {
+    @media (max-width: 820px) {
+      min-height: 44px;
+      padding: 0 18px;
+      font-size: 15px;
+    }
+  }
+}
+
+.logo {
+  margin-right: auto;
+  flex: none;
+  display: block;
+
+  svg {
+    display: block;
+    width: 146px;
+    height: auto;
+
+    @media (max-width: 820px) {
+      width: 116px;
+    }
+  }
+}
+
+.menu {
+  display: flex;
+  gap: 8px;
+
+  a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    text-decoration: none;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &[aria-current] {
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-decoration-color: var(--lime);
+      text-underline-offset: 9px;
+    }
+  }
+
+  @media (max-width: 820px) {
+    display: none;
+    position: absolute;
+    top: 64px;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    gap: 0;
+    background: #fff;
+    padding: 8px 20px 24px;
+    border-bottom: 1px solid var(--line);
+
+    a {
+      min-height: 56px;
+      padding: 0;
+      font-size: 20px;
+    }
+
+    &.menuOpen {
+      display: flex;
+    }
+  }
+}
+
+.menuButton {
+  display: none;
+
+  @media (max-width: 820px) {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    padding: 0;
+
+    i {
+      display: block;
+      width: 22px;
+      height: 2.5px;
+      border-radius: 2px;
+      background: var(--ink);
+      margin: 3px 0;
+      transition: transform 0.5s var(--ease);
+    }
+
+    &[aria-expanded="true"] i:first-child {
+      transform: translateY(4.25px) rotate(45deg);
+    }
+
+    &[aria-expanded="true"] i:last-child {
+      transform: translateY(-4.25px) rotate(-45deg);
+    }
+  }
+}

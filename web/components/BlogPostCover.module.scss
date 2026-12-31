@@ -1,0 +1,18 @@
+.cover {
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+  border-radius: 28px;
+  overflow: hidden;
+
+  img {
+    width: 76%;
+    height: 76%;
+    object-fit: contain;
+    transition: transform 0.5s var(--ease);
+  }
+}
+
+a:hover .cover img {
+  transform: scale(1.06) rotate(-2deg);
+}

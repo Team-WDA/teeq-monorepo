@@ -1,0 +1,63 @@
+.phone {
+  --u: calc(var(--w) * 0.005cqw);
+  position: absolute;
+  width: calc(var(--w) * 1%);
+  border-radius: calc(var(--u) * 27);
+  box-shadow:
+    0 0 0 calc(var(--u) * 4) #060606,
+    0 0 0 calc(var(--u) * 5.5) #262626,
+    0 0 0 calc(var(--u) * 6.5) #8f8f8f,
+    0 0 0 calc(var(--u) * 8.5) #484848,
+    0 0 0 calc(var(--u) * 9.5) #b4b4b4,
+    0 calc(var(--u) * 14) calc(var(--u) * 30) rgb(30 40 0 / 0.22);
+
+  img {
+    display: block;
+    width: 100%;
+    border-radius: inherit;
+  }
+
+  // 상단 카메라 영역
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: calc(var(--u) * 6);
+    width: calc(var(--u) * 58);
+    height: calc(var(--u) * 17);
+    transform: translateX(-50%);
+    border-radius: 99px;
+    background: #060606;
+  }
+
+  // 왼쪽(::before)과 오른쪽(i) 옆면 버튼
+  &::before,
+  i {
+    content: "";
+    position: absolute;
+    width: calc(var(--u) * 2.4);
+    border-radius: calc(var(--u) * 1.2);
+  }
+
+  &::before {
+    right: 100%;
+    margin-right: calc(var(--u) * 9);
+    top: 19%;
+    height: 28%;
+    background: linear-gradient(
+      #5a5a5a 0 16%,
+      transparent 16% 30%,
+      #5a5a5a 30% 63%,
+      transparent 63% 70%,
+      #5a5a5a 70%
+    );
+  }
+
+  i {
+    left: 100%;
+    margin-left: calc(var(--u) * 9);
+    top: 28%;
+    height: 14%;
+    background: #5a5a5a;
+  }
+}
