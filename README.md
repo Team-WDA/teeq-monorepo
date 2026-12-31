@@ -19,7 +19,7 @@ open -a "Android Studio" frontend
 
 - Next.js와 SCSS Modules로 만든 `https://teeq.co.kr` 사이트다. 블로그 글은 BE의 `GET /api/blog-posts`에서 가져오고 60초마다 갱신한다.
 - 로컬 실행: `cd web && npm install && API_BASE_URL=http://localhost:8080 npm run dev`. `API_BASE_URL`을 비우면 운영 API를 쓴다.
-- 배포: `web/**`가 `main`에 올라가면 `PROJECT-NEXT-SIMPLE-CICD`가 서버의 3000 포트에 컨테이너를 띄운다. 서버 nginx가 `teeq.co.kr`과 `www.teeq.co.kr`을 이 포트로 넘겨야 한다.
+- 배포: `web/**`가 `main`에 올라가면 `PROJECT-NEXT-SIMPLE-CICD`가 서버의 3003 포트에 컨테이너를 띄운다. 서버 nginx가 `teeq.co.kr`과 `www.teeq.co.kr`을 이 포트로 넘겨야 한다.
 
 ## 블로그 글 관리
 

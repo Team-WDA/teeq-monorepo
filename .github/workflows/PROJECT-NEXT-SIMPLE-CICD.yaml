@@ -17,7 +17,7 @@ concurrency:
 env:
   PROJECT_NAME: "teeq-web"
   CONTAINER_INTERNAL_PORT: "3000"
-  DEPLOY_PORT: "3000"
+  DEPLOY_PORT: "3003"
   SSH_PORT: "2022"
   API_BASE_URL: "https://api.teeq.co.kr"
 
