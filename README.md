@@ -72,6 +72,6 @@ open -a "Android Studio" frontend
 ---
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## 최신 버전 : v0.55.0 (2026-12-29)
+## 최신 버전 : v0.56.0 (2026-12-31)
 
 [전체 버전 기록 보기](CHANGELOG.md)
