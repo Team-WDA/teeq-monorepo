@@ -1,0 +1,80 @@
+/* 블로그 글 편집 화면. 본문(.blog-post-content) 스타일은 소개 사이트의 web/components/BlogPostBody.module.scss와 맞춘다 */
+@import url("https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+
+.blog-post-form [hidden] { display: none !important; }
+.blog-post-form > .panel + .panel { margin-top: 16px; }
+.blog-post-toolbar { flex-wrap: wrap; position: sticky; top: 0; z-index: 5; align-items: center; margin: 0 -32px 16px; padding: 12px 32px; background: var(--admin-page-background); border-bottom: 1px solid var(--admin-border); }
+.blog-post-state, .blog-post-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.blog-post-toolbar #blog-post-error { flex-basis: 100%; margin: 0; color: var(--admin-danger); }
+
+.blog-post-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.blog-post-field { display: flex; flex-direction: column; gap: 6px; }
+.blog-post-field > span { font-weight: 600; }
+.blog-post-field .input, .blog-post-field .select, .blog-post-field .textarea { width: 100%; }
+.blog-post-field-wide { grid-column: 1 / -1; }
+.blog-post-field input[readonly] { background: var(--admin-page-background); color: var(--admin-text-muted); }
+.blog-post-cover-row { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+.blog-post-cover-row .blog-post-cover { width: 240px; aspect-ratio: 4 / 3; }
+.blog-post-cover { display: grid; grid-template: 100% / 100%; place-items: center; border-radius: 16px; overflow: hidden; }
+.blog-post-cover img { width: 76%; height: 76%; object-fit: contain; }
+.blog-post-cover-controls { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.blog-post-color { display: flex; align-items: center; gap: 8px; }
+
+.blog-editor-toolbar { position: sticky; top: 57px; z-index: 4; display: flex; flex-wrap: wrap; gap: 2px; padding: 8px; background: var(--admin-surface); border-bottom: 1px solid var(--admin-border); border-radius: var(--admin-radius) var(--admin-radius) 0 0; }
+.blog-editor-toolbar .btn { padding-inline: 10px; font-weight: 500; }
+.blog-editor-toolbar .btn[aria-pressed="true"] { background: var(--admin-accent-soft); color: var(--admin-accent); }
+.blog-editor-toolbar .select { width: auto; }
+#blog-editor .blog-post-content { max-width: 760px; min-height: 480px; margin: 0 auto; padding: 32px 20px 96px; outline: none; }
+
+.blog-post-preview { width: min(860px, 100vw - 32px); max-width: none; height: calc(100vh - 48px); max-height: none; margin: auto; padding: 0; border: 0; border-radius: 16px; background: #fff; }
+.blog-post-preview::backdrop { background: rgb(0 0 0 / .5); }
+.blog-post-preview article { width: min(760px, 100% - 40px); margin: 0 auto; padding-bottom: 88px; }
+.blog-post-preview-close { position: sticky; top: 12px; z-index: 1; float: right; margin-right: 12px; background: #fff; }
+.blog-post-preview-title { margin: 56px 0 18px; font: 700 40px/1.35 "Pretendard Variable", Pretendard, sans-serif; letter-spacing: -.012em; word-break: keep-all; }
+.blog-post-preview .blog-post-cover { margin: 36px 0 48px; aspect-ratio: 16 / 8; border-radius: 28px; }
+
+.blog-post-content { color: #1a1a1a; font: 400 18px/1.8 "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+.blog-post-content > * { margin: 0; }
+.blog-post-content > * + * { margin-top: 22px; }
+.blog-post-content h2, .blog-post-content h3, .blog-post-content h4 { font-weight: 700; line-height: 1.3; letter-spacing: -.012em; }
+.blog-post-content h2 { margin-top: 56px; font-size: 27px; }
+.blog-post-content h3 { margin-top: 40px; font-size: 22px; }
+.blog-post-content h4 { margin-top: 32px; font-size: 18px; line-height: 1.4; }
+.blog-post-content strong { font-weight: 700; background: linear-gradient(transparent 62%, #e7ffa3 62%); }
+.blog-post-content a { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
+.blog-post-content :is(li, blockquote, th, td) > p { margin: 0; }
+.blog-post-content ul, .blog-post-content ol { padding-left: 1.3em; }
+.blog-post-content ul { list-style: disc; }
+.blog-post-content ol { list-style: decimal; }
+.blog-post-content li + li { margin-top: 8px; }
+.blog-post-content blockquote { padding: 4px 0 4px 20px; border-left: 4px solid #bbff00; color: #444; }
+.blog-post-content blockquote > * + * { margin-top: 12px; }
+.blog-post-content hr { margin-block: 48px; border: 0; border-top: 1px solid #eceae0; }
+.blog-post-content code { padding: 2px 6px; border-radius: 6px; background: #f3f3ef; font: .88em/1.5 var(--admin-font-mono); }
+.blog-post-content pre { padding: 22px 24px; border-radius: 20px; background: #1a1a1a; color: #f2f2ee; overflow-x: auto; }
+.blog-post-content pre code { padding: 0; background: none; color: inherit; font-size: 15px; line-height: 1.7; overflow-wrap: normal; }
+.blog-post-content figure { margin: 36px 0; }
+.blog-post-content figcaption { margin-top: 12px; text-align: center; font-size: 15px; line-height: 1.5; color: #5c5c5c; }
+.blog-post-content img, .blog-post-content video { display: block; max-width: 100%; margin-inline: auto; border-radius: 20px; }
+.blog-post-content div[data-youtube-video] { margin-block: 36px; }
+.blog-post-content iframe { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; border-radius: 20px; }
+.blog-post-content table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.5; }
+.blog-post-content th, .blog-post-content td { padding: 14px 10px 14px 0; text-align: left; vertical-align: top; border-bottom: 1px solid #eceae0; }
+.blog-post-content th { font-weight: 700; border-bottom: 2px solid #1a1a1a; }
+.blog-post-content .selectedCell { background: var(--admin-accent-soft); }
+.blog-post-content .ProseMirror-selectednode { outline: 3px solid var(--admin-accent); outline-offset: 4px; border-radius: 20px; }
+.blog-post-content .hljs-comment, .blog-post-content .hljs-quote { color: #9a9a92; }
+.blog-post-content .hljs-keyword, .blog-post-content .hljs-selector-tag, .blog-post-content .hljs-built_in, .blog-post-content .hljs-type { color: #bbff00; }
+.blog-post-content .hljs-string, .blog-post-content .hljs-attr, .blog-post-content .hljs-regexp, .blog-post-content .hljs-addition { color: #ffd479; }
+.blog-post-content .hljs-number, .blog-post-content .hljs-literal, .blog-post-content .hljs-symbol { color: #ff9e80; }
+.blog-post-content .hljs-title, .blog-post-content .hljs-name, .blog-post-content .hljs-section { color: #8fd3ff; }
+
+/* 빈 줄 안내 문구(Placeholder 확장이 data-placeholder를 단다). 설명은 figure가 아니라 figcaption에 보인다 */
+#blog-editor .blog-post-content > p.is-empty:first-child:last-child::before { content: attr(data-placeholder); float: left; height: 0; color: #a3a3a3; pointer-events: none; }
+#blog-editor figure.is-empty figcaption::before { content: "설명 (선택)"; color: #a3a3a3; pointer-events: none; }
+
+@media (max-width: 768px) {
+  .blog-post-fields { grid-template-columns: 1fr; }
+  .blog-post-toolbar { position: static; margin: 0 0 16px; padding: 0 0 12px; }
+  .blog-editor-toolbar { top: 0; }
+}

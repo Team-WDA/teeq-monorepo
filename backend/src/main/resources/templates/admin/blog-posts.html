@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko" th:replace="~{admin/fragments/shell :: shell('블로그', ~{::main}, 'blog-posts')}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<main class="content">
+  <div class="page-head">
+    <div>
+      <h1>블로그</h1>
+      <p>소개 사이트 Behind TeeQ에 올리는 글입니다. 발행한 글은 약 1분 안에 사이트에 보입니다.</p>
+    </div>
+    <form method="post" th:action="@{/admin/blog-posts}">
+      <button class="btn btn-sm btn-primary" type="submit">새 글 쓰기</button>
+    </form>
+  </div>
+
+  <section th:replace="~{admin/fragments/blog-post-filter-form :: blog-post-filter-form}"></section>
+
+  <section th:replace="~{admin/fragments/blog-post-table :: blog-post-table}"></section>
+
+  <nav th:replace="~{admin/fragments/blog-post-pagination :: blog-post-pagination}"></nav>
+</main>
+</body>
+</html>

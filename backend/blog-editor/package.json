@@ -1,0 +1,25 @@
+{
+  "name": "teeq-blog-editor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "esbuild src/main.ts --bundle --minify --target=es2022 --legal-comments=none --outfile=../src/main/resources/static/admin/assets/blog-editor.min.js"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-code-block-lowlight": "3.35.3",
+    "@tiptap/extension-table": "3.35.3",
+    "@tiptap/extension-youtube": "3.35.3",
+    "@tiptap/extensions": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
+    "highlight.js": "11.13.0",
+    "lowlight": "3.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "typescript": "^5"
+  }
+}
