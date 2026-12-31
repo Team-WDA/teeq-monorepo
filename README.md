@@ -15,6 +15,18 @@ open frontend/ios/Runner.xcworkspace
 open -a "Android Studio" frontend
 ```
 
+## 소개 사이트 (web/)
+
+- Next.js와 SCSS Modules로 만든 `https://teeq.co.kr` 사이트다. 블로그 글은 BE의 `GET /api/blog-posts`에서 가져오고 60초마다 갱신한다.
+- 로컬 실행: `cd web && npm install && API_BASE_URL=http://localhost:8080 npm run dev`. `API_BASE_URL`을 비우면 운영 API를 쓴다.
+- 배포: `web/**`가 `main`에 올라가면 `PROJECT-NEXT-SIMPLE-CICD`가 서버의 3003 포트에 컨테이너를 띄운다. 서버 nginx가 `teeq.co.kr`과 `www.teeq.co.kr`을 이 포트로 넘겨야 한다.
+
+## 블로그 글 관리
+
+- 관리자 화면의 `블로그` 메뉴에서 ADMIN이 작성·발행한다. 임시저장 글만 자동 저장되고, 발행한 글은 저장 버튼을 눌러야 사이트에 반영된다.
+- 이미지는 10MB, 동영상(MP4, WebM)은 50MB까지 올릴 수 있다. 서버 nginx의 `client_max_body_size`가 이보다 커야 한다.
+- 에디터 소스는 `backend/blog-editor/`다. 고친 뒤 `npm install && npm run build`를 실행해 만들어진 `blog-editor.min.js`를 함께 커밋한다.
+
 ## 관리자 계정 설정
 
 - 설정 키: `admin.accounts[].{username,password,name}`

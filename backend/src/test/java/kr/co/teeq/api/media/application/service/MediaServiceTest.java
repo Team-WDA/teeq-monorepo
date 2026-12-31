@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import kr.co.teeq.api.common.core.exception.CustomException;
 import kr.co.teeq.api.common.core.exception.ErrorCode;
@@ -239,6 +240,28 @@ class MediaServiceTest {
 
         verify(mediaStoragePort).delete(MediaCategory.BUG_REPORT_IMAGE, "a.png");
         verify(mediaStoragePort).delete(MediaCategory.BUG_REPORT_IMAGE, "b.jpg");
+    }
+
+    @Test
+    void storeVideo_mp4_storesWithDetectedFormat() {
+        byte[] content = "\0\0\0 ftypisom".getBytes(StandardCharsets.ISO_8859_1);
+        MultipartFile file = new MockMultipartFile("file", "a.bin", "application/octet-stream", content);
+
+        StoredMedia stored = mediaService.storeVideo(MediaCategory.BLOG_VIDEO, file);
+
+        assertThat(stored.key()).matches("[0-9a-f-]{36}\\.mp4");
+        assertThat(stored.contentType()).isEqualTo("video/mp4");
+        verify(mediaStoragePort).store(MediaCategory.BLOG_VIDEO, stored.key(), content);
+    }
+
+    @Test
+    void storeVideo_textRenamedToMp4_throwsInvalid() {
+        MultipartFile file = new MockMultipartFile("file", "a.mp4", "video/mp4", TEXT_CONTENT);
+
+        assertThatThrownBy(() -> mediaService.storeVideo(MediaCategory.BLOG_VIDEO, file))
+            .isInstanceOfSatisfying(CustomException.class,
+                exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.BLOG_VIDEO_INVALID));
+        verifyNoInteractions(mediaStoragePort);
     }
 
 }

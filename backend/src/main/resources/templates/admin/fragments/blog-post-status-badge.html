@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- 블로그 글 상태 배지. status: BlogPostStatus -->
+<span class="badge badge-sm" th:fragment="blog-post-status-badge(status)"
+      th:classappend="${status.name() == 'PUBLISHED'} ? 'badge-success badge-soft' : 'badge-ghost'"
+      th:text="${status.label()}">발행</span>
+</body>
+</html>

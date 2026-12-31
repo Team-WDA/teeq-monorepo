@@ -10,7 +10,11 @@ public enum MediaCategory {
     PROFILE_IMAGE("member", "profile-images", 5L * 1024 * 1024,
         ErrorCode.PROFILE_IMAGE_TOO_LARGE, ErrorCode.PROFILE_IMAGE_INVALID),
     BUG_REPORT_IMAGE("support", "bug-report-images", 5L * 1024 * 1024,
-        ErrorCode.BUG_REPORT_IMAGE_TOO_LARGE, ErrorCode.BUG_REPORT_IMAGE_INVALID);
+        ErrorCode.BUG_REPORT_IMAGE_TOO_LARGE, ErrorCode.BUG_REPORT_IMAGE_INVALID),
+    BLOG_IMAGE("blog", "blog-images", 10L * 1024 * 1024,
+        ErrorCode.BLOG_IMAGE_TOO_LARGE, ErrorCode.BLOG_IMAGE_INVALID),
+    BLOG_VIDEO("blog", "blog-videos", 50L * 1024 * 1024,
+        ErrorCode.BLOG_VIDEO_TOO_LARGE, ErrorCode.BLOG_VIDEO_INVALID);
 
     private final String domainName;
     private final String directoryName;

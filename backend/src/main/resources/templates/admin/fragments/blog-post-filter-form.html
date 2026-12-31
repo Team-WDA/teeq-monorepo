@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- 블로그 글 목록 필터(GET 폼). 컨텍스트 변수 statusFilter, statuses -->
+<section class="panel" th:fragment="blog-post-filter-form">
+  <form class="panel-body bug-report-filter-form" method="get" th:action="@{/admin/blog-posts}">
+    <label>
+      <span>상태</span>
+      <select class="select select-sm" name="status">
+        <option value="" th:selected="${statusFilter == null}">전체</option>
+        <option th:each="candidate : ${statuses}" th:value="${candidate.name()}" th:selected="${statusFilter == candidate}"
+                th:text="${candidate.label()}">발행</option>
+      </select>
+    </label>
+    <button class="btn btn-sm btn-primary" type="submit">조회</button>
+  </form>
+</section>
+</body>
+</html>

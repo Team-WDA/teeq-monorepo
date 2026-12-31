@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko" th:replace="~{admin/fragments/shell :: shell('블로그 글 편집', ~{::main}, 'blog-posts')}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<main class="content">
+  <link rel="stylesheet" th:href="@{/admin/assets/blog-editor.css}">
+  <nav th:replace="~{admin/fragments/breadcrumb :: breadcrumb('블로그', '/admin/blog-posts', '글 편집')}"></nav>
+
+  <!-- 동작은 blog-editor.min.js(소스: backend/blog-editor)가 맡는다 -->
+  <form id="blog-post-form" class="blog-post-form" autocomplete="off"
+        th:data-api-url="@{/api/admin/blog-posts}" th:data-blog-post-id="${blogPost.id}" th:data-status="${blogPost.status}">
+    <div class="page-head blog-post-toolbar">
+      <div class="blog-post-state">
+        <span id="blog-post-status" class="badge badge-sm" th:text="${blogPost.status.label()}">임시저장</span>
+        <span id="blog-post-save-state" class="muted" role="status"></span>
+      </div>
+      <div class="blog-post-actions">
+        <button class="btn btn-sm btn-ghost" type="button" data-action="preview">미리보기</button>
+        <button class="btn btn-sm btn-ghost" type="button" data-action="save">저장</button>
+        <button class="btn btn-sm btn-ghost" type="button" data-action="unpublish" hidden>비공개로 전환</button>
+        <button class="btn btn-sm btn-primary" type="button" data-action="publish" hidden>발행</button>
+      </div>
+      <p id="blog-post-error" class="error-message" role="alert" hidden></p>
+    </div>
+
+    <section class="panel">
+      <div class="panel-body blog-post-fields">
+        <label class="blog-post-field blog-post-field-wide">
+          <span>제목</span>
+          <input class="input" name="title" maxlength="200" th:value="${blogPost.title}">
+        </label>
+        <label class="blog-post-field blog-post-field-wide">
+          <span>요약 (목록과 공유 미리보기에 보입니다)</span>
+          <textarea class="textarea" name="summary" rows="2" maxlength="500" th:text="${blogPost.summary}"></textarea>
+        </label>
+        <label class="blog-post-field">
+          <span>글 주소 (발행한 뒤에는 바꿀 수 없습니다)</span>
+          <input class="input" name="slug" maxlength="100" placeholder="cold-start" pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                 title="영문 소문자, 숫자, 하이픈(-)만 쓸 수 있습니다" th:value="${blogPost.slug}">
+        </label>
+        <label class="blog-post-field">
+          <span>카테고리</span>
+          <select class="select" name="category">
+            <option value="">선택</option>
+            <option th:each="category : ${categories}" th:value="${category.name()}" th:text="${category.label()}"
+                    th:selected="${blogPost.category == category}">개발</option>
+          </select>
+        </label>
+        <label class="blog-post-field">
+          <span>작성자</span>
+          <input class="input" name="authorName" maxlength="50" th:value="${blogPost.authorName}">
+        </label>
+        <label class="blog-post-field">
+          <span>발행일 (비우면 발행하는 날)</span>
+          <input class="input" type="date" name="publishedDate" th:value="${blogPost.publishedDate}">
+        </label>
+        <div class="blog-post-field blog-post-field-wide">
+          <span>표지 (JPEG, PNG, WebP 10MB 이하)</span>
+          <div class="blog-post-cover-row">
+            <div id="blog-post-cover" class="blog-post-cover" th:data-url="${blogPost.coverImageUrl}">
+              <span class="muted">표지 없음</span>
+            </div>
+            <div class="blog-post-cover-controls">
+              <input type="hidden" name="coverImageKey" th:value="${blogPost.coverImageKey}">
+              <button class="btn btn-sm btn-ghost" type="button" data-action="cover">표지 올리기</button>
+              <label class="blog-post-color">배경색 <input type="color" name="coverBackgroundColor" th:value="${blogPost.coverBackgroundColor}"></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel blog-editor-panel">
+      <div id="blog-editor-toolbar" class="blog-editor-toolbar" role="toolbar" aria-label="본문 서식"></div>
+      <div id="blog-editor"></div>
+    </section>
+    <textarea id="blog-post-body" hidden th:text="${blogPost.body}"></textarea>
+  </form>
+
+  <dialog id="blog-post-preview" class="blog-post-preview" aria-label="미리보기">
+    <button class="btn btn-sm btn-ghost blog-post-preview-close" type="button" data-action="close-preview">닫기</button>
+    <article></article>
+  </dialog>
+  <script th:src="@{/admin/assets/blog-editor.min.js}" defer></script>
+</main>
+</body>
+</html>

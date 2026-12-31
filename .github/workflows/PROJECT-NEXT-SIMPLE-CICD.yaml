@@ -1,0 +1,95 @@
+# 소개 사이트(web/)를 Docker 이미지로 만들어 BE와 같은 서버에 배포한다. 구조는 PROJECT-SPRING-SIMPLE-CICD와 같다.
+# 서버 nginx의 teeq.co.kr, www.teeq.co.kr이 DEPLOY_PORT로 넘겨야 한다.
+# 필요한 Secrets: DOCKERHUB_USERNAME, DOCKERHUB_TOKEN, SERVER_HOST, SERVER_USER, SERVER_PASSWORD
+name: PROJECT-NEXT-SIMPLE-CICD
+
+on:
+  push:
+    branches:
+      - "main"
+    paths: ['web/**']
+  workflow_dispatch:
+
+concurrency:
+  group: next-simple-cicd
+  cancel-in-progress: false
+
+env:
+  PROJECT_NAME: "teeq-web"
+  CONTAINER_INTERNAL_PORT: "3000"
+  DEPLOY_PORT: "3003"
+  SSH_PORT: "2022"
+  API_BASE_URL: "https://api.teeq.co.kr"
+
+jobs:
+  build:
+    name: Next.js 이미지 빌드
+    runs-on: ubuntu-latest
+    steps:
+      - name: 코드 체크아웃
+        uses: actions/checkout@v7
+
+      - name: Docker 빌드환경 설정
+        uses: docker/setup-buildx-action@v3
+
+      - name: DockerHub 로그인
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Docker 이미지 빌드 및 푸시
+        uses: docker/build-push-action@v5
+        with:
+          context: ./web
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.PROJECT_NAME }}:${{ github.ref_name }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: 원격 서버 배포
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          port: ${{ env.SSH_PORT }}
+          script: |
+            set -e
+            export PATH=$PATH:/usr/local/bin
+            export PW=${{ secrets.SERVER_PASSWORD }}
+            SUDO() { echo "$PW" | sudo -S "$@"; }
+
+            CONTAINER_NAME="${{ env.PROJECT_NAME }}"
+            IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/${{ env.PROJECT_NAME }}:${{ github.ref_name }}"
+            PORT="${{ env.DEPLOY_PORT }}"
+
+            SUDO docker pull "$IMAGE"
+            if SUDO docker ps -a --format '{{.Names}}' | grep -Eq "^${CONTAINER_NAME}\$"; then
+              SUDO docker rm -f "$CONTAINER_NAME"
+            fi
+            SUDO docker run -d \
+              -p ${PORT}:${{ env.CONTAINER_INTERNAL_PORT }} \
+              --name "$CONTAINER_NAME" \
+              --restart unless-stopped \
+              -e TZ=Asia/Seoul \
+              -e "API_BASE_URL=${{ env.API_BASE_URL }}" \
+              "$IMAGE"
+
+            for i in $(seq 1 20); do
+              if curl -fsS -o /dev/null "http://localhost:${PORT}/"; then
+                # 이미지에는 글이 없으므로 글 목록 화면도 미리 열어 갱신을 시작한다
+                curl -fsS -o /dev/null "http://localhost:${PORT}/blog" || true
+                echo "✅ 배포 완료: $CONTAINER_NAME (포트 $PORT)"
+                exit 0
+              fi
+              sleep 3
+            done
+            echo "❌ 헬스체크 실패"
+            SUDO docker logs --tail 50 "$CONTAINER_NAME" || true
+            exit 1

@@ -1,0 +1,24 @@
+.article {
+  padding: clamp(40px, 4vw, 72px) 0 clamp(88px, 8vw, 150px);
+
+  h1 {
+    margin-top: 16px;
+    font-size: clamp(32px, 3.2vw, 48px);
+    line-height: 1.35;
+  }
+}
+
+.articleContainer {
+  width: min(760px, 100% - 40px);
+  margin-inline: auto;
+}
+
+.meta {
+  margin-top: 18px;
+  font-size: 15px;
+  color: var(--sub);
+}
+
+.cover {
+  margin: 36px 0 48px;
+}

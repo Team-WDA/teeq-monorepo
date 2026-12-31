@@ -1,0 +1,35 @@
+.navigation {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 72px;
+  border-top: 2px solid var(--ink);
+  padding-top: 28px;
+
+  a {
+    text-decoration: none;
+    font-weight: 700;
+    line-height: 1.5;
+    word-break: keep-all;
+  }
+
+  .newer {
+    text-align: right;
+  }
+
+  small {
+    display: block;
+    font-weight: 500;
+    font-size: 14px;
+    color: var(--sub);
+    margin-bottom: 4px;
+  }
+
+  @media (max-width: 600px) {
+    grid-template-columns: 1fr;
+
+    .newer {
+      text-align: left;
+    }
+  }
+}

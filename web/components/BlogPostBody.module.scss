@@ -1,0 +1,194 @@
+// 어드민 에디터가 만든 HTML의 스타일. 태그 구조는 backend/blog-editor의 출력과 같다
+.body {
+  font-size: 18px;
+  line-height: 1.8;
+
+  @media (max-width: 600px) {
+    font-size: 17px;
+  }
+
+  > * + * {
+    margin-top: 22px;
+  }
+
+  h2 {
+    margin-top: 56px;
+    font-size: 27px;
+  }
+
+  h3 {
+    margin-top: 40px;
+    font-size: 22px;
+  }
+
+  h4 {
+    margin: 32px 0 0;
+    font-size: 18px;
+    line-height: 1.4;
+  }
+
+  strong {
+    background: linear-gradient(transparent 62%, var(--lime-mid) 62%);
+  }
+
+  a {
+    text-underline-offset: 4px;
+  }
+
+  ul,
+  ol {
+    padding-left: 1.3em;
+  }
+
+  li {
+    word-break: keep-all;
+
+    & + li {
+      margin-top: 8px;
+    }
+  }
+
+  // 빈 줄도 한 줄 높이를 갖는다
+  p:empty::before {
+    content: "\00a0";
+  }
+
+  // 에디터가 이미지·동영상 뒤에 붙이는 마지막 빈 문단은 보이지 않게 한다
+  > p:empty:last-child {
+    display: none;
+  }
+
+  blockquote {
+    margin-inline: 0;
+    padding: 4px 0 4px 20px;
+    border-left: 4px solid var(--lime);
+    color: #444;
+
+    > * + * {
+      margin-top: 12px;
+    }
+  }
+
+  hr {
+    margin-block: 48px;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  code {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #f3f3ef;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    overflow-wrap: anywhere;
+  }
+
+  pre {
+    margin-bottom: 0;
+    padding: 22px 24px;
+    border-radius: 20px;
+    background: var(--ink);
+    color: #f2f2ee;
+    overflow-x: auto;
+
+    code {
+      padding: 0;
+      background: none;
+      font-size: 15px;
+      line-height: 1.7;
+      overflow-wrap: normal;
+    }
+  }
+
+  figure {
+    margin: 36px 0;
+  }
+
+  figcaption {
+    margin-top: 12px;
+    text-align: center;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--sub);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  img,
+  video {
+    display: block;
+    max-width: 100%;
+    margin-inline: auto;
+    border-radius: 20px;
+  }
+
+  div[data-youtube-video] {
+    margin-block: 36px;
+
+    iframe {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      border: 0;
+      border-radius: 20px;
+    }
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  th,
+  td {
+    padding: 14px 10px 14px 0;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+    word-break: keep-all;
+
+    > p + p {
+      margin-top: 6px;
+    }
+  }
+
+  th {
+    border-bottom: 2px solid var(--ink);
+  }
+
+  :global(.hljs-comment),
+  :global(.hljs-quote) {
+    color: #9a9a92;
+  }
+
+  :global(.hljs-keyword),
+  :global(.hljs-selector-tag),
+  :global(.hljs-built_in),
+  :global(.hljs-type) {
+    color: #bbff00;
+  }
+
+  :global(.hljs-string),
+  :global(.hljs-attr),
+  :global(.hljs-regexp),
+  :global(.hljs-addition) {
+    color: #ffd479;
+  }
+
+  :global(.hljs-number),
+  :global(.hljs-literal),
+  :global(.hljs-symbol) {
+    color: #ff9e80;
+  }
+
+  :global(.hljs-title),
+  :global(.hljs-name),
+  :global(.hljs-section) {
+    color: #8fd3ff;
+  }
+}

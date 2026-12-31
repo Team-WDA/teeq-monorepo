@@ -1,0 +1,17 @@
+.notFound {
+  padding: clamp(56px, 6vw, 110px) 0 clamp(96px, 9vw, 170px);
+
+  h1 {
+    font-size: clamp(38px, 4.2vw, 72px);
+  }
+
+  .lead {
+    margin-top: 14px;
+    font-size: clamp(17px, 1.3vw, 22px);
+    color: var(--sub);
+  }
+
+  .homeLink {
+    margin-top: 32px;
+  }
+}

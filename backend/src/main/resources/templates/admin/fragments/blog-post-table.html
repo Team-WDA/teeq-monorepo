@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- 블로그 글 목록 표. 컨텍스트 변수 result -->
+<section class="panel" th:fragment="blog-post-table">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>상태</th>
+          <th>제목</th>
+          <th>카테고리</th>
+          <th>작성자</th>
+          <th>발행일</th>
+          <th>마지막 수정</th>
+          <th>관리</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="item : ${result.items}">
+          <td><span th:replace="~{admin/fragments/blog-post-status-badge :: blog-post-status-badge(${item.status})}"></span></td>
+          <td>
+            <a class="link link-primary" th:href="@{/admin/blog-posts/{blogPostId}(blogPostId=${item.id})}"
+               th:text="${item.title.isBlank()} ? '(제목 없음)' : ${item.title}">글 제목</a>
+          </td>
+          <td th:text="${item.category == null} ? '-' : ${item.category.label()}">개발</td>
+          <td th:text="${item.authorName}">TeeQ 팀</td>
+          <td class="mono" th:text="${item.publishedDate == null} ? '-' : ${item.publishedDate}">2026-12-31</td>
+          <td class="mono" th:text="${#temporals.format(item.updatedAt, 'yyyy-MM-dd HH:mm', 'Asia/Seoul')}">2026-12-31 12:00</td>
+          <td>
+            <form method="post" th:action="@{/admin/blog-posts/{blogPostId}/delete(blogPostId=${item.id})}"
+                  data-confirm-title="글을 삭제할까요?" data-confirm-message="삭제한 글은 사이트에서도 사라지고 되돌릴 수 없습니다."
+                  th:data-confirm-subject="${item.title.isBlank()} ? '(제목 없음)' : ${item.title}">
+              <button class="btn btn-sm btn-ghost account-deactivate-button" type="submit">삭제</button>
+            </form>
+          </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(result.items)}">
+          <td class="muted" colspan="7">블로그 글이 없습니다.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+</body>
+</html>

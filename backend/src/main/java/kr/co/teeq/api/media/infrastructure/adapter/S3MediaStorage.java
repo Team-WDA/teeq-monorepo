@@ -1,9 +1,12 @@
 package kr.co.teeq.api.media.infrastructure.adapter;
 
+import java.time.Duration;
+import java.util.Optional;
 import kr.co.teeq.api.common.core.exception.CustomException;
 import kr.co.teeq.api.common.core.exception.ErrorCode;
 import kr.co.teeq.api.media.core.constant.ImageFormat;
 import kr.co.teeq.api.media.core.constant.MediaCategory;
+import kr.co.teeq.api.media.core.constant.VideoFormat;
 import kr.co.teeq.api.media.core.port.MediaStoragePort;
 import kr.co.teeq.api.media.infrastructure.properties.S3MediaProperties;
 import lombok.RequiredArgsConstructor;
@@ -33,24 +36,31 @@ public class S3MediaStorage implements MediaStoragePort {
     private static final String CACHE_CONTROL = "public, max-age=31536000, immutable";
     private static final String PATH_SEPARATOR = "/";
     private static final char EXTENSION_SEPARATOR = '.';
+    // 이보다 큰 파일(블로그 이미지·동영상)은 S3MediaConfig의 기본 상한 안에 다 못 보낼 수 있어 따로 늘린다
+    private static final int LARGE_CONTENT_BYTES = 5 * 1024 * 1024;
+    private static final Duration LARGE_CONTENT_TIMEOUT = Duration.ofSeconds(60);
 
     private final S3Client s3Client;
     private final S3MediaProperties properties;
 
     @Override
     public void store(MediaCategory category, String key, byte[] content) {
-        ImageFormat format = ImageFormat.fromExtension(extensionOf(key)).orElseThrow(() -> {
+        String contentType = contentTypeOf(extensionOf(key)).orElseThrow(() -> {
             log.error("미디어 파일 형식 판별 실패: category={}, key={}", category, key);
             return new CustomException(ErrorCode.INTERNAL_SERVER_ERROR);
         });
-        PutObjectRequest request = PutObjectRequest.builder()
+        PutObjectRequest.Builder requestBuilder = PutObjectRequest.builder()
             .bucket(properties.bucket())
             .key(objectKey(category, key))
-            .contentType(format.contentType())
-            .cacheControl(CACHE_CONTROL)
-            .build();
+            .contentType(contentType)
+            .cacheControl(CACHE_CONTROL);
+        if (content.length > LARGE_CONTENT_BYTES) {
+            requestBuilder.overrideConfiguration(override -> override
+                .apiCallAttemptTimeout(LARGE_CONTENT_TIMEOUT)
+                .apiCallTimeout(LARGE_CONTENT_TIMEOUT));
+        }
         try {
-            s3Client.putObject(request, RequestBody.fromBytes(content));
+            s3Client.putObject(requestBuilder.build(), RequestBody.fromBytes(content));
         } catch (SdkException exception) {
             log.error("미디어 파일 저장 실패: category={}, key={}", category, key, exception);
             throw new CustomException(ErrorCode.INTERNAL_SERVER_ERROR, exception);
@@ -79,6 +89,11 @@ public class S3MediaStorage implements MediaStoragePort {
     private String objectKey(MediaCategory category, String key) {
         return properties.keyPrefix() + category.domainName() + PATH_SEPARATOR + category.directoryName()
             + PATH_SEPARATOR + key;
+    }
+
+    private Optional<String> contentTypeOf(String extension) {
+        return ImageFormat.fromExtension(extension).map(ImageFormat::contentType)
+            .or(() -> VideoFormat.fromExtension(extension).map(VideoFormat::contentType));
     }
 
     // 확장자가 없으면 빈 문자열이라 어떤 형식과도 일치하지 않는다

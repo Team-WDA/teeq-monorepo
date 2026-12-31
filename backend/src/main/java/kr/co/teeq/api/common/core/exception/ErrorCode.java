@@ -65,6 +65,16 @@ public enum ErrorCode {
     BUG_REPORT_IMAGE_TOO_MANY(400, "이미지는 최대 5장까지 첨부할 수 있습니다."),
     BUG_REPORT_NOT_FOUND(404, "버그 제보를 찾을 수 없습니다."),
 
+    // 블로그
+    BLOG_POST_NOT_FOUND(404, "블로그 글을 찾을 수 없습니다."),
+    DUPLICATE_BLOG_POST_SLUG(409, "다른 글이 이미 쓰고 있는 글 주소입니다."),
+    BLOG_POST_SLUG_LOCKED(409, "한 번 발행한 글의 주소는 바꿀 수 없습니다."),
+    BLOG_POST_INCOMPLETE(400, "발행하려면 글 주소, 제목, 요약, 카테고리, 표지 이미지, 작성자, 발행일, 본문이 모두 있어야 합니다."),
+    BLOG_IMAGE_INVALID(400, "JPEG, PNG, WebP 이미지만 올릴 수 있습니다."),
+    BLOG_IMAGE_TOO_LARGE(413, "이미지는 10MB 이하만 올릴 수 있습니다."),
+    BLOG_VIDEO_INVALID(400, "MP4, WebM 동영상만 올릴 수 있습니다."),
+    BLOG_VIDEO_TOO_LARGE(413, "동영상은 50MB 이하만 올릴 수 있습니다."),
+
     // 동적 설정
     SETTING_CONFIG_NOT_FOUND(404, "설정을 찾을 수 없습니다."),
     INVALID_SETTING_VALUE(400, "설정 값이 올바르지 않습니다."),
