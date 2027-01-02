@@ -101,6 +101,22 @@ Future<void> _enterName(WidgetTester tester, String name) async {
   await tester.pump();
 }
 
+/// 키보드가 [composingStart]부터 끝까지 조합 중인 상태로 보낸 입력을 흉내 낸다.
+Future<void> _composeName(
+  WidgetTester tester,
+  String name, {
+  required int composingStart,
+}) async {
+  tester.testTextInput.updateEditingValue(
+    TextEditingValue(
+      text: name,
+      selection: TextSelection.collapsed(offset: name.length),
+      composing: TextRange(start: composingStart, end: name.length),
+    ),
+  );
+  await tester.pump();
+}
+
 void main() {
   testWidgets('button disabled below two characters and enabled at two', (
     tester,
@@ -135,6 +151,49 @@ void main() {
 
     await _enterName(tester, '가나다라마바사아자차카');
     expect(_fieldText(tester), '가나다라마바사아자차');
+  });
+
+  // 천지인 키보드는 'ㅓ'를 가운뎃점 + 'ㅣ'로 조합하므로 점이 지워지면 안 된다.
+  for (final dot in [
+    '\u318D',
+    '\u119E',
+    '\u11A2',
+    '\u00B7',
+    '\u2022',
+    '\u2025',
+  ]) {
+    final codePoint = dot.codeUnitAt(0).toRadixString(16).toUpperCase();
+    testWidgets('keeps cheonjiin dot U+$codePoint while composing but '
+        'does not allow submitting it', (tester) async {
+      await _pumpScreen(tester, FakeAiCharacterRepository());
+      await tester.showKeyboard(find.byType(TextField));
+
+      await _composeName(tester, '하나ㅇ$dot', composingStart: 2);
+      expect(_fieldText(tester), '하나ㅇ$dot');
+      expect(_startButtonOnPressed(tester), isNull);
+
+      await _composeName(tester, '하나어', composingStart: 2);
+      expect(_fieldText(tester), '하나어');
+      expect(_startButtonOnPressed(tester), isNotNull);
+    });
+  }
+
+  testWidgets('composes the tenth character with cheonjiin dot and still '
+      'limits to ten', (tester) async {
+    await _pumpScreen(tester, FakeAiCharacterRepository());
+    await tester.showKeyboard(find.byType(TextField));
+
+    await _composeName(tester, '가나다라마바사아자ㅇ', composingStart: 9);
+    await _composeName(tester, '가나다라마바사아자ㅇ\u318D', composingStart: 9);
+    expect(_fieldText(tester), '가나다라마바사아자ㅇ\u318D');
+    expect(_startButtonOnPressed(tester), isNull);
+
+    await _composeName(tester, '가나다라마바사아자어', composingStart: 9);
+    expect(_fieldText(tester), '가나다라마바사아자어');
+    expect(_startButtonOnPressed(tester), isNotNull);
+
+    await _enterName(tester, '가나다라마바사아자어카');
+    expect(_fieldText(tester), '가나다라마바사아자어');
   });
 
   testWidgets('prefills current name in edit scenario', (tester) async {
