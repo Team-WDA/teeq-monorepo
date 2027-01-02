@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-31T10:50:31Z",
-    "currentVersion": "0.57.0",
+    "lastUpdated": "2027-01-02T06:16:13Z",
+    "currentVersion": "0.57.1",
     "projectTypes": [
       "spring",
       "flutter"
     ],
-    "totalReleases": 76
+    "totalReleases": 77
   },
   "releases": [
+    {
+      "version": "0.57.1",
+      "project_types": [
+        "spring",
+        "flutter"
+      ],
+      "date": "2027-01-02",
+      "pr_number": null,
+      "raw_summary": "## [0.57.1]\n\n### 🐛 수정\n- 앱 에러 코드 목록에 BE 블로그 에러 코드 추가\n- 천지인 키보드로 캐릭터 이름의 모음을 조합할 수 없던 문제 수정",
+      "parsed_changes": {
+        "수정": {
+          "title": "🐛 수정",
+          "items": [
+            "앱 에러 코드 목록에 BE 블로그 에러 코드 추가",
+            "천지인 키보드로 캐릭터 이름의 모음을 조합할 수 없던 문제 수정"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.57.0",
       "project_types": [
