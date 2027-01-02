@@ -15,7 +15,12 @@ end
 def whats_new_by_locale(app_identifier, release_notes)
   app = Spaceship::ConnectAPI::App.find(app_identifier)
   return nil if app.get_live_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS).nil?
-  { "default" => release_notes }
+  { "default" => plain_release_notes(release_notes) }
+end
+
+# App Store는 이모지가 든 문구를 거절하고 마크다운 굵은 글씨를 그대로 보여 주므로 지운다.
+def plain_release_notes(release_notes)
+  release_notes.to_s.gsub(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/, "").gsub("**", "").gsub(/^ +/, "").strip
 end
 
 platform :ios do
