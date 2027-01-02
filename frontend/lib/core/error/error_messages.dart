@@ -72,6 +72,14 @@ extension ErrorCodeUserMessage on ErrorCode {
     ErrorCode.settingConfigNotFound => '설정을 찾을 수 없어요.',
     ErrorCode.invalidSettingValue => '설정 값을 다시 확인해 주세요.',
     ErrorCode.logFileNotFound => '로그 파일을 찾을 수 없어요.',
+    ErrorCode.blogPostNotFound => '블로그 글을 찾을 수 없어요.',
+    ErrorCode.duplicateBlogPostSlug => '다른 글이 이미 쓰고 있는 글 주소예요.',
+    ErrorCode.blogPostSlugLocked => '한 번 발행한 글의 주소는 바꿀 수 없어요.',
+    ErrorCode.blogPostIncomplete => '발행에 필요한 항목을 모두 채워 주세요.',
+    ErrorCode.blogImageInvalid => 'JPEG, PNG, WebP 이미지만 올릴 수 있어요.',
+    ErrorCode.blogImageTooLarge => '이미지는 10MB 이하만 올릴 수 있어요.',
+    ErrorCode.blogVideoInvalid => 'MP4, WebM 동영상만 올릴 수 있어요.',
+    ErrorCode.blogVideoTooLarge => '동영상은 50MB 이하만 올릴 수 있어요.',
     ErrorCode.unknown => unknownErrorMessage,
   };
 }
