@@ -14,6 +14,7 @@ import 'package:teeq/features/onboarding/data/ai_character_repository_impl.dart'
 import 'package:teeq/features/onboarding/domain/character_name_rule.dart';
 import 'package:teeq/features/onboarding/domain/character_type.dart';
 import 'package:teeq/features/onboarding/presentation/character_setup_flow_controller.dart';
+import 'package:teeq/features/onboarding/presentation/widgets/character_name_input_formatter.dart';
 import 'package:teeq/features/onboarding/presentation/widgets/character_naming_illustration.dart';
 
 /// 생성된 캐릭터의 이름을 받아 확정하고 결과 화면으로 이동하는 화면.
@@ -114,9 +115,7 @@ class _CharacterNameScreenState extends ConsumerState<CharacterNameScreen> {
               onChanged: (_) => setState(() {}),
               textInputAction: TextInputAction.done,
               inputFormatters: [
-                FilteringTextInputFormatter.allow(
-                  characterNameInputCharacterPattern,
-                ),
+                CharacterNameInputFormatter(),
                 // 안드로이드 기본값은 조합 중에도 잘라 마지막 글자를 완성할 수 없다.
                 LengthLimitingTextInputFormatter(
                   characterNameMaximumLength,

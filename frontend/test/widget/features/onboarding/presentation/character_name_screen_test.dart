@@ -178,6 +178,24 @@ void main() {
     });
   }
 
+  // Gboard 천지인은 'ㅕ'를 만들 때 점 두 개를 전각 콜론(U+FF1A)으로 보낸다.
+  testWidgets('keeps any temporary character while composing and removes it '
+      'when composing ends', (tester) async {
+    await _pumpScreen(tester, FakeAiCharacterRepository());
+    await tester.showKeyboard(find.byType(TextField));
+
+    await _composeName(tester, '하나ㅇ\uFF1A', composingStart: 2);
+    expect(_fieldText(tester), '하나ㅇ\uFF1A');
+    expect(_startButtonOnPressed(tester), isNull);
+
+    await _composeName(tester, '하나여', composingStart: 2);
+    expect(_fieldText(tester), '하나여');
+    expect(_startButtonOnPressed(tester), isNotNull);
+
+    await _enterName(tester, '하나\uFF1A');
+    expect(_fieldText(tester), '하나');
+  });
+
   testWidgets('composes the tenth character with cheonjiin dot and still '
       'limits to ten', (tester) async {
     await _pumpScreen(tester, FakeAiCharacterRepository());
