@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2027-01-02T06:16:13Z",
-    "currentVersion": "0.57.1",
+    "lastUpdated": "2027-01-02T06:39:49Z",
+    "currentVersion": "0.57.2",
     "projectTypes": [
       "spring",
       "flutter"
     ],
-    "totalReleases": 77
+    "totalReleases": 78
   },
   "releases": [
+    {
+      "version": "0.57.2",
+      "project_types": [
+        "spring",
+        "flutter"
+      ],
+      "date": "2027-01-02",
+      "pr_number": null,
+      "raw_summary": "## [0.57.2]\n\n### 🐛 수정\n- 천지인 키보드로 캐릭터 이름의 겹모음(ㅑ, ㅕ, ㅛ, ㅠ)을 조합할 수 없던 문제 수정\n\n### 🔧 변경사항\n- App Store 심사 승인 후 자동 출시로 변경",
+      "parsed_changes": {
+        "수정": {
+          "title": "🐛 수정",
+          "items": [
+            "천지인 키보드로 캐릭터 이름의 겹모음(ㅑ, ㅕ, ㅛ, ㅠ)을 조합할 수 없던 문제 수정"
+          ]
+        },
+        "변경사항": {
+          "title": "🔧 변경사항",
+          "items": [
+            "App Store 심사 승인 후 자동 출시로 변경"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.57.1",
       "project_types": [
