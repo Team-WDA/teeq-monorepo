@@ -67,6 +67,16 @@ enum ErrorCode {
   // 로그(관리자 화면 전용. 앱은 받지 않지만 BE 코드 목록과 맞춘다)
   logFileNotFound('LOG_FILE_NOT_FOUND'),
 
+  // 블로그(관리자 화면 전용. 앱은 받지 않지만 BE 코드 목록과 맞춘다)
+  blogPostNotFound('BLOG_POST_NOT_FOUND'),
+  duplicateBlogPostSlug('DUPLICATE_BLOG_POST_SLUG'),
+  blogPostSlugLocked('BLOG_POST_SLUG_LOCKED'),
+  blogPostIncomplete('BLOG_POST_INCOMPLETE'),
+  blogImageInvalid('BLOG_IMAGE_INVALID'),
+  blogImageTooLarge('BLOG_IMAGE_TOO_LARGE'),
+  blogVideoInvalid('BLOG_VIDEO_INVALID'),
+  blogVideoTooLarge('BLOG_VIDEO_TOO_LARGE'),
+
   // 클라이언트 전용: 서버가 보내지 않았거나 모르는 코드
   unknown('UNKNOWN');
 
