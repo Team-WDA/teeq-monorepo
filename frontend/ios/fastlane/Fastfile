@@ -53,7 +53,8 @@ platform :ios do
         app_version: ENV["APP_VERSION"],
         build_number: ENV["BUILD_NUMBER"],
         submit_for_review: true,
-        automatic_release: false,
+        # 심사를 통과하면 바로 출시한다.
+        automatic_release: true,
         force: true,
         skip_binary_upload: true,
         # 스토어 설명 등은 App Store Connect에 입력된 값을 그대로 쓰고 '새로운 기능' 문구만 올린다.
