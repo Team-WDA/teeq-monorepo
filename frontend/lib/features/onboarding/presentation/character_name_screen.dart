@@ -117,7 +117,12 @@ class _CharacterNameScreenState extends ConsumerState<CharacterNameScreen> {
                 FilteringTextInputFormatter.allow(
                   characterNameInputCharacterPattern,
                 ),
-                LengthLimitingTextInputFormatter(characterNameMaximumLength),
+                // 안드로이드 기본값은 조합 중에도 잘라 마지막 글자를 완성할 수 없다.
+                LengthLimitingTextInputFormatter(
+                  characterNameMaximumLength,
+                  maxLengthEnforcement:
+                      MaxLengthEnforcement.truncateAfterCompositionEnds,
+                ),
               ],
             ),
           ],
